@@ -171,9 +171,23 @@ check("跟读结果必须记录并显示「本次 / 历史最好 / 已练次数�
 /* 9-5b ★ 真机踩到的坑（2026-10-12 移除本地识别时误删了那一行）：
    评分入口必须**真的被调用**。当时 `onlinePath("")` 被连同本地分支一起删掉，
    结果五步闭环照常走完、音量/节奏反馈照常显示，**唯独分数区一片空白** ——
-   而且不报错、门禁也全绿。所以这条专门盯"调用点还在"。 */
-check("跟读的逐词评分必须真的被调用（scoreIt 末尾必须进 onlinePath）",
-  /const onlinePath = function/.test(appSrc) && /onlinePath\(""\);/.test(appSrc));
+   而且不报错、门禁也全绿。所以这条专门盯"调用点还在"。
+
+   v1.42.0 起这条**换了实现、没放松**：语音识别参考分从「自动跑」改成「按钮触发」
+   （它只能听实时麦克风、要再读一遍；用户反馈把这一步当成流程必需是错的）。
+   新的调用链有四处，缺一处分数区就会空白：
+     ① 结果框渲染出按钮 data-action="shadow-asr-eval"；
+     ② 事件分发 case "shadow-asr-eval" → shadowAsrEval；
+     ③ shadowAsrEval 里真的调 Player.recognize（且 onEnd 走 done）；
+     ④ 结果写回 #shadowScore。
+   比原断言多覆盖了「按钮是否渲染」「事件是否接线」「结果写哪个容器」。 */
+check("跟读的逐词评分必须真的被调用（按钮 → shadowAsrEval → Player.recognize → #shadowScore）",
+  /data-action="shadow-asr-eval"/.test(appSrc) &&
+  /case "shadow-asr-eval": shadowAsrEval\(el\); break;/.test(appSrc) &&
+  /function shadowAsrEval\(el\)/.test(appSrc) &&
+  /State\.shadowRec = Player\.recognize\(\{/.test(appSrc) &&
+  /document\.getElementById\("shadowScore"\)/.test(appSrc) &&
+  /function shadowAsrEval[\s\S]{0,2200}onEnd: function \(t\) \{ State\.shadowRec = null; done\(t\); \}/.test(appSrc));
 
 /* 9-6 历史重复发：课程单元的【对话】tab 之前只有 ▶，不说不能练，是**没有入口**。 */
 check("课程单元对话的每一句都必须能跟读与评测（不能只有 ▶ 朗读）",

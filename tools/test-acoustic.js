@@ -8,8 +8,8 @@
      ② 诚实边界：纯静音不给音高统计（pitch=null）、过短样本明确拒判（ok=false）、
         describe 的文案永远用「约/偏/试试」措辞而不做权威结论；
      ③ 接线：acoustic.js 必须前置加载（score.js 之后、app.js 之前）且进 PRECACHE；
-        跟读面板必须真的调用（app.js 里有 fillAcoustic / shadowAcoustic）；
-     ④ 诚实口径不回退：app.js/acoustic.js 里必须保留「只测你自己的录音」的边界文案。 */
+        跟读面板必须真的调用——P0-2 后接线跨文件：app.js 交 blob → eval4.js 分析 → 声学统计收进 <details>；
+     ④ 诚实口径不回退：eval4.js 里必须保留「只测你自己的录音 / 没有对照曲线」的边界文案。 */
 "use strict";
 const fs = require("fs");
 const path = require("path");
@@ -114,11 +114,22 @@ const sw = fs.readFileSync(path.join(ROOT, "sw.js"), "utf8");
 check("sw.js PRECACHE 含 ./js/acoustic.js", sw.indexOf('"./js/acoustic.js"') !== -1);
 
 const appSrc = fs.readFileSync(path.join(ROOT, "js", "app.js"), "utf8");
-check("app.js 跟读面板真的调用声学分析（fillAcoustic + Acoustic.analyzePcm + shadowAcoustic 容器）",
-  appSrc.indexOf("function fillAcoustic") !== -1 &&
-  appSrc.indexOf("Acoustic.analyzePcm") !== -1 &&
-  appSrc.indexOf('id="shadowAcoustic"') !== -1 &&
-  appSrc.indexOf("fillAcoustic();") !== -1);
+const e4Src = fs.readFileSync(path.join(ROOT, "js", "eval4.js"), "utf8");
+/* P0-2/P0-3（2026-11-24）：声学统计不再是跟读面板的主输出，而是「逐词诊断」的折叠项。
+   接线因此跨两个文件：app.js 把刚录的 URL 交给 Eval4.shadowAssess，eval4.js 做分析并渲染；
+   旧实现（app.js 里的 fillAcoustic）已删除——所以这里同时要求「新链路在、旧死代码不在」，
+   比原断言更严（原断言只查同一文件里的函数名）。 */
+check("app.js 跟读面板把录音交给逐词诊断（fillDiagnosis → Eval4.shadowAssess → #shadowDiag）",
+  appSrc.indexOf("function fillDiagnosis") !== -1 &&
+  appSrc.indexOf("E.shadowAssess(") !== -1 &&
+  appSrc.indexOf('id="shadowDiag"') !== -1 &&
+  appSrc.indexOf("fillDiagnosis();") !== -1 &&
+  appSrc.indexOf("function fillAcoustic") === -1);
+check("eval4.js 真的调用声学分析并画音高曲线（Acoustic.analyzePcm + drawPitchCurve + 声学统计折叠）",
+  e4Src.indexOf("Acoustic.analyzePcm") !== -1 &&
+  e4Src.indexOf("drawPitchCurve") !== -1 &&
+  e4Src.indexOf("声学统计") !== -1 &&
+  e4Src.indexOf('<details class="sd-more">') !== -1);
 check("app.js 五阶段闯关每句接线音高曲线（data-pitch canvas + drawPitch）",
   appSrc.indexOf('data-pitch=') !== -1 &&
   appSrc.indexOf("function drawPitch") !== -1 &&
@@ -128,8 +139,12 @@ check("app.js 五阶段闯关每句接线音高曲线（data-pitch canvas + draw
 const acSrc = fs.readFileSync(path.join(ROOT, "js", "acoustic.js"), "utf8");
 check("acoustic.js 头注释保留「不做假对照曲线」的诚实边界",
   acSrc.indexOf("不做") !== -1 && acSrc.indexOf("无法采集对照曲线") !== -1);
-check("app.js 保留「只测你自己的录音」的 UI 口径文案",
-  appSrc.indexOf("只测你自己的录音") !== -1);
+/* 口径跟着实现走：这段文案现在由 eval4.js 的折叠面板输出（app.js 只负责把容器给它），
+   断言改成「文案仍在 + 由谁渲染」，词句一字不减。 */
+check("「只测你自己的录音」的 UI 口径文案仍在，且由逐词诊断面板渲染",
+  e4Src.indexOf("只测你自己的录音") !== -1 &&
+  e4Src.indexOf("没有对照曲线") !== -1 &&
+  appSrc.indexOf('id="shadowDiag"') !== -1);
 check("player.js 提供 decodeMonoPcm（录音 blob → PCM 的唯一入口）",
   fs.readFileSync(path.join(ROOT, "js", "player.js"), "utf8").indexOf("Player.decodeMonoPcm") !== -1);
 

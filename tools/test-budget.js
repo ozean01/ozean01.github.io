@@ -243,11 +243,24 @@ const kb = function (n) { return Math.round(n / 1024) + "KB"; };
       · **不新增脚本/请求**：subResources 仍 61、PRECACHE 仍 69 条（新增的只是数据与门禁文件，
         不进 index.html 子资源、不进 PRECACHE）；biggestGzKB 仍 114（app.js 未动，实测 113.97KiB）。
       · 依据：tools/vocab-shipping-sources.json（23 条 100% 覆盖 + 11 条材料错误拒收）；
-        新门禁 tools/test-shipping-terms.js。其余两条上限不放松。 */
+        新门禁 tools/test-shipping-terms.js。其余两条上限不放松。
+     P0-2/P0-3 跟读逐词诊断批（2026-11-24）第十七次上调：gzTotalKB 862 → 874（+12KB，约 +1.39%），理由如下：
+      · 本批是**功能批**（用户反馈：「音高曲线/语速对我用处不大，要的是哪个词读错、正确读法是什么」）：
+        js/acoustic.js 新增单词级离线判定（音节数/重音位置/词尾擦音/长元音时长，+约 4KB gzip）；
+        js/eval4.js 新增 shadowAssess 编排 + Azure 音素级解析到「逐音素」+ 逐词渲染（+约 7KB gzip）；
+        js/phonemes.js 新增句子风险清单与语调方向（+约 1KB gzip）；css 新增诊断面板样式（+约 1KB）。
+      · **已先按纪律减负**：app.js 删掉整段旧 fillAcoustic（-2,253B 源码，gzip 113.97 → **113.37KiB**），
+        声学统计改为 eval4.js 里的 <details> 折叠项，不是新增一套平行的声学代码。
+        本门禁口径**实测 871.75KiB（892,675B）**，874 = 实测 + 约 2.2KB 容差——**超过即红**。
+      · **不新增脚本/请求**：subResources 仍 61、PRECACHE 仍 69 条（三个被改的文件都已在
+        index.html 子资源与 PRECACHE 里；新文件只有门禁 tools/test-shadow-diag.js，不进站点包）；
+        **biggestGzKB 不升**（app.js 反而降了 0.6KiB，仍 114）。
+      · 依据：新门禁 tools/test-shadow-diag.js（35 条：判定方向 / 语调方向 / Azure 25 音素点名 /
+        一份录音不复读 / 未配 Key 不给假分）。其余两条上限不放松。 */
 const BUDGET = {
-  subResources: 61,      // 实测 61（60 脚本 + 1 样式表；U13 船务术语批无新脚本、请求数不变）
-  gzTotalKB: 862,        // 实测 860.51KiB（U13 船务术语 +23 条：data-ocean.js gzip +约 3.2KB）
-  biggestGzKB: 114       // 实测 app.js 113.97KB（本批未改动 app.js）
+  subResources: 61,      // 实测 61（60 脚本 + 1 样式表；诊断批无新脚本、请求数不变）
+  gzTotalKB: 874,        // 实测 871.75KiB（acoustic +4KB / eval4 +7KB / phonemes +1KB / css +1KB，app.js -0.6KB）
+  biggestGzKB: 114       // 实测 app.js 113.37KiB（本批删掉 fillAcoustic 后下降）
 };
 
 check("引用子资源数 ≤ " + BUDGET.subResources, subResources <= BUDGET.subResources,

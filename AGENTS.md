@@ -111,6 +111,7 @@ node tools/prepush-check.js   # 发布前：工作区干净 + CACHE 已升版 + 
 | `test-doc-numbers.js` | README 的站点总量数字逐处与实测一致 |
 | `test-budget.js` | 子资源数 / JS gzip 总量 / 最大单文件（棘轮只紧不松，抬高要写理由） |
 | `test-ui-quality.js` | 触控目标、键盘/ARIA、暗色对比度、版本号单一来源 |
+| `test-shadow-diag.js` | 跟读逐词诊断：单词判定方向（重音/尾音/长元音）、句子风险与语调、Azure 逐音素点名、一份录音不复读、未配 Key 不给假分 |
 | `test-assets.js` / `check-tracked.js` | 引用资源存在 + 预缓存完整 + 被引用的脚本已被 git 跟踪 |
 | `test-outcomes.js` / `test-p20.js` 等批次门禁 | 每批功能的验收不变量（照最新一批的写法新增） |
 

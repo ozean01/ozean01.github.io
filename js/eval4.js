@@ -702,7 +702,9 @@
     });
   }
   function ensureAzureSDK() {
+    /* SDK 已被别处加载（例如用户在四维实战页用过一次）→ 直接用，不重复下载 550KB */
     if (azureSDK) return Promise.resolve(azureSDK);
+    if (window.SpeechSDK) { azureSDK = window.SpeechSDK; return Promise.resolve(azureSDK); }
     if (azureSDKLoading) return azureSDKLoading;
     azureSDKLoading = loadScript(SDK_CDN)
       .then(function () {
@@ -1159,8 +1161,277 @@
     } catch (e) { /* ignore */ }
   });
 
+  /* ================= 🎯 跟读逐词诊断（P0-2/P0-3，2026-11-24） =================
+     来历（用户原话）：「输出一堆音高曲线/语速对我用处不大，需要的是告诉我哪个单词读的不对、
+     正确读法是什么，或者句子中哪个地方需要改进。」
+
+     设计：**一份录音，多路判定**——录音 blob 解码成 PCM 后同时喂给三条链路，
+     不再让用户「再读一遍」（原来的 scoreIt 会让用户为识别重读一次，这正是「没识别到语音」的常见原因）：
+       ① 声学统计（Acoustic.analyzePcm）：音高/停顿/语速 —— 降级到 <details> 里，不再当主输出；
+       ② 单词级判定（Acoustic.wordCheck）：音节数 / 重音位置 / 词尾擦音 / 长元音时长（离线，单词录音）；
+       ③ 音素级判定（Azure PronunciationAssessment，PhonemeLevel）：**逐个音素**的得分与
+          ErrorType，能说「这个词第 3 个音素 /æ/ 读错了」，并给正确音标 + 口型要点。
+          未配 Azure Key 时不假装有音素分，改给「句子风险清单 + 语调方向」并说明如何开启。
+     诚实边界：③ 是 Azure 官方模型分；② 是声学参考判定（措辞「可能」）；绝不给没有标尺的百分制。 */
+
+  /* Azure 返回里 Words[] 的 PronunciationAssessment 只有词级分；
+     逐音素明细在 Words[].Phonemes[]（Granularity=PhonemeLevel 时才有）。这里解析出来。 */
+  function parseAzFull(text, json) {
+    const nbest = (json && json.NBest && json.NBest[0]) || {};
+    const pa = nbest.PronunciationAssessment || {};
+    const words = (nbest.Words || []).map(function (w) {
+      const wa = w.PronunciationAssessment || {};
+      return {
+        word: w.Word,
+        acc: wa.AccuracyScore,
+        err: wa.ErrorType,
+        phonemes: (w.Phonemes || []).map(function (p) {
+          return { sym: p.Phoneme, acc: (p.PronunciationAssessment || {}).AccuracyScore };
+        })
+      };
+    });
+    return {
+      text: text, score: pa.PronScore, acc: pa.AccuracyScore,
+      flu: pa.FluencyScore, comp: pa.CompletenessScore, words: words
+    };
+  }
+
+  /* PCM(Float32) → 16k / 16bit（Azure 推流与浏览器解码共用同一份录音） */
+  function pcm16k(pcm, sr) {
+    const r = window.Acoustic && window.Acoustic.resample16k ? window.Acoustic.resample16k(pcm, sr) : { pcm: pcm, sr: sr };
+    const x = r.pcm, out = new Int16Array(x.length);
+    for (let i = 0; i < x.length; i++) {
+      const v = Math.max(-1, Math.min(1, x[i]));
+      out[i] = v < 0 ? v * 0x8000 : v * 0x7fff;
+    }
+    return out;
+  }
+
+  /* 用**已录到的 PCM** 调 Azure 音素级评测（PushAudioStream，不再占用麦克风、不用重读） */
+  function azureFromPcm(pcm, sr, text) {
+    const p = getProgress();
+    if (!p || !p.azureKey || !p.azureRegion) return Promise.reject(new Error("no-azure"));
+    return ensureAzureSDK().then(function (SDK) {
+      const config = SDK.SpeechConfig.fromSubscription(String(p.azureKey).trim(), String(p.azureRegion).trim());
+      config.speechRecognitionLanguage = "en-US";
+      const fmt = SDK.AudioStreamFormat.getWaveFormatPCM(16000, 16, 1);
+      const push = SDK.AudioInputStream.createPushStream(fmt);
+      const audio = SDK.AudioConfig.fromStreamInput(push);
+      const pron = new SDK.PronunciationAssessmentConfig(
+        text, "en-US",
+        SDK.PronunciationAssessmentGradingSystem.HundredMark,
+        SDK.PronunciationAssessmentGranularity.PhonemeLevel, true);
+      const rec = new SDK.SpeechRecognizer(config, audio);
+      pron.applyTo(rec);
+      const pcm16 = pcm16k(pcm, sr);
+      const bytes = new Uint8Array(pcm16.buffer);
+      const CHUNK = 3200;   /* 100ms @16k/16bit */
+      for (let i = 0; i < bytes.length; i += CHUNK) push.write(bytes.slice(i, Math.min(i + CHUNK, bytes.length)));
+      push.close();
+      return new Promise(function (resolve, reject) {
+        rec.recognizeOnceAsync(function (res) {
+          rec.close();
+          try {
+            const json = JSON.parse(res.properties.getProperty(SDK.PropertyId.SpeechServiceResponse_JsonResult));
+            resolve(parseAzFull(text, json));
+          } catch (e) { reject(new Error("Azure 结果解析失败：" + ((e && e.message) || e))); }
+        }, function (err) {
+          rec.close();
+          reject(new Error("Azure 评测失败：" + ((err && err.errorDetails) || (err && err.message) || "未知")));
+        });
+      });
+    });
+  }
+
+  /* 音素符号 → 站内高危音组的「口型要点 + 会出什么事故」（唯一来源 js/phonemes.js 的 HIGH_RISK） */
+  function tipForPhoneme(sym) {
+    const T = window.Phonemes && window.Phonemes._t;
+    const list = (T && T.HIGH_RISK) || [];
+    const s = String(sym || "").replace(/[/ːɡ]/g, "");
+    for (let i = 0; i < list.length; i++) {
+      const g = list[i];
+      const gs = String(g.sym || "").split("/");
+      for (let k = 0; k < gs.length; k++) {
+        if (gs[k] && (gs[k] === s || (s && gs[k].indexOf(s) >= 0 && gs[k].length <= 3))) {
+          return { name: g.name, tip: g.tip, risk: g.risk };
+        }
+      }
+    }
+    return null;
+  }
+
+  function wordIpa(w) {
+    const P = window.Phonemes;
+    if (!P || !P.findWord) return null;
+    const r = P.findWord(w);
+    return r ? r.ipa : null;
+  }
+
+  /* 渲染：音素级结果（Azure）——用户要的「哪个词、哪个音、正确读法」 */
+  function azResultHtml(r) {
+    if (!r || !r.words || !r.words.length) {
+      return '<div class="sop-warn">Azure 没有返回逐词明细（话太短或没被识别）。请再读一次，或改用离线判定。</div>';
+    }
+    const rows = r.words.map(function (w) {
+      const bad = (w.err && w.err !== "None") || (w.acc != null && w.acc < 70);
+      const ipa = wordIpa(w.word);
+      const chips = (w.phonemes || []).map(function (p) {
+        const low = p.acc != null && p.acc < 60;
+        const mid = p.acc != null && p.acc >= 60 && p.acc < 80;
+        const cls = low ? "az-p bad" : mid ? "az-p mid" : "az-p";
+        return '<span class="' + cls + '" title="' + esc((p.acc == null ? "—" : Math.round(p.acc) + " 分")) + '">/' +
+          esc(p.sym) + "/" + (p.acc == null ? "" : '<i>' + Math.round(p.acc) + "</i>") + "</span>";
+      }).join("");
+      /* 最弱音素 → 给正确读法（音标 + 口型） */
+      let worst = null;
+      (w.phonemes || []).forEach(function (p) { if (p.acc != null && (!worst || p.acc < worst.acc)) worst = p; });
+      const tip = worst && worst.acc != null && worst.acc < 80 ? tipForPhoneme(worst.sym) : null;
+      return '<div class="az-row' + (bad ? " bad" : "") + '">' +
+        '<div class="az-w"><b>' + esc(w.word) + "</b>" +
+        (ipa ? '<span class="az-ipa">' + esc(ipa) + "</span>" : "") +
+        '<span class="az-sc">' + (w.acc == null ? "—" : Math.round(w.acc)) + "</span>" +
+        (w.err && w.err !== "None" ? '<span class="az-err">' + esc(w.err === "Omission" ? "漏读" : w.err === "Insertion" ? "多读" : "读错") + "</span>" : "") +
+        "</div>" +
+        (chips ? '<div class="az-ph">' + chips + "</div>" : "") +
+        (tip && worst ? '<div class="az-tip">💡 最弱的是 <b>/' + esc(worst.sym) + "/</b>（" + Math.round(worst.acc) +
+          " 分，应为 " + esc(ipa || "/" + worst.sym + "/") + "）：<b>" + esc(tip.name) + "</b> —— " + esc(tip.tip) +
+          "</div>" : "") +
+        "</div>";
+    }).join("");
+    return '<div class="az-scores">' +
+      '<span><em>发音总分</em><b>' + Math.round(r.score || 0) + "</b></span>" +
+      '<span><em>音素准确率</em><b>' + Math.round(r.acc || 0) + "</b></span>" +
+      '<span><em>流利度</em><b>' + Math.round(r.flu || 0) + "</b></span>" +
+      '<span><em>完整度</em><b>' + Math.round(r.comp || 0) + "</b></span>" +
+      "</div>" +
+      '<div class="az-rows">' + rows + "</div>" +
+      '<p class="field-note">口径：逐词/逐音素分来自 <b>Azure 官方的发音评测模型</b>（红色 = 读错，绿色 = 读对；数字是该音素得分）。' +
+      "它与你录音的声学统计、跟读词形命中分是<b>三套不同量表</b>，不换算、不平均。</p>";
+  }
+
+  /* 渲染：离线判定（没有 Azure 时）。view = { single, asrSupported } */
+  function offlineHtml(view, wc, tips, an) {
+    const single = !!(view && view.single);
+    const parts = [];
+    if (wc && wc.ok) {
+      const fs = wc.findings || [];
+      parts.push('<div class="sd-head">🔍 这个词的判定（离线·参考）</div>');
+      if (!fs.length) {
+        parts.push('<div class="sop-ok">音节数（' + wc.expected.syllables + '）与重音位置（第 ' +
+          (wc.expected.stress != null ? wc.expected.stress + 1 : "—") + ' 音节）都对上了；这几项没有发现问题。</div>' +
+          '<p class="field-note">只测了可测项：音节 / 重音 / 词尾擦音 / 长元音时长。「/θ/ 读成 /s/」这类音素级判定必须用 Azure。</p>');
+      } else {
+        parts.push(fs.map(function (f) {
+          return '<div class="sd-find ' + (f.sev === "warn" ? "warn" : "info") + '">' +
+            '<div class="sd-msg">' + esc(f.msg) + "</div>" +
+            (f.tip ? '<div class="sd-tip">→ ' + esc(f.tip) + "</div>" : "") + "</div>";
+        }).join(""));
+      }
+    }
+    if (tips && tips.risks && tips.risks.length) {
+      parts.push('<div class="sd-head">⚠️ ' + (single ? "这个词为什么容易读错" : "这句里最容易读错的词") + '</div>' +
+        tips.risks.map(function (x) {
+          return '<div class="sd-risk"><b>' + esc(x.word) + "</b>" +
+            (x.ipa ? ' <span class="az-ipa">' + esc(x.ipa) + "</span>" : "") +
+            (x.cn ? ' <span class="sd-cn">' + esc(x.cn) + "</span>" : "") +
+            '<div class="sd-tip">/' + esc(x.phoneme) + "/ —— " + esc(x.tip) + "</div>" +
+            '<div class="sd-risk2">会出什么事：' + esc(x.risk) + "</div></div>";
+        }).join(""));
+    }
+    /* 语调只对句子给：单个词谈「句尾升降」是噪声 */
+    if (tips && tips.tone && !single) {
+      parts.push('<div class="sd-head">🎵 这句的语调</div><div class="sd-tip">' + esc(tips.tone.msg) + "</div>");
+    }
+    if (!parts.length) parts.push('<p class="field-note">这个词/句没有命中站内高危音清单，也没有可判定的离线项。</p>');
+    parts.push('<div class="sd-next">想拿到「第几个音素读错」这种判定，有两条路：<br>' +
+      '① <b>⚙ 设置 → 发音 → 填 Azure Key/Region</b>（推荐：逐词逐音素官方分，本页会自动出结果）；<br>' +
+      '② 去 <b>📡 口语测评</b> 页用「🔬 音素级深度诊断」（wav2vec2，需下载模型）。' +
+      (view && view.asrSupported ? "<br>③ 下面的「🎯 语音识别」能给词形命中分（要再读一遍，识别≠发音）。" : "") +
+      "</div>");
+    return parts.join("");
+  }
+
+  /* 主入口：跟读面板拿到录音后调用一次。
+     opts = { text, url, container, asrSupported }
+     返回 Promise<{ ok, engine:'azure'|'offline', az?, wc?, tips?, an? }> */
+  function shadowAssess(opts) {
+    opts = opts || {};
+    const box = opts.container;
+    const text = String(opts.text || "").trim();
+    const url = opts.url;
+    if (!box || !text) return Promise.resolve({ ok: false, reason: "no-input" });
+    const P = U().Player;
+    const tips = (window.Phonemes && window.Phonemes.sentenceTips) ? window.Phonemes.sentenceTips(text) : null;
+    const single = text.split(/\s+/).length === 1;
+    const ipa = single && window.Phonemes && window.Phonemes.findWord ? (function () {
+      const f = window.Phonemes.findWord(text); return f ? f.ipa : null;
+    })() : null;
+    /* 渲染参数（不污染调用方对象） */
+    const view = { single: single, asrSupported: opts.asrSupported };
+
+    box.hidden = false;
+    box.innerHTML = '<div class="field-note">🎧 正在分析你刚才的录音（同一份录音，不用再读）…</div>';
+
+    const decode = (P && P.decodeMonoPcm && url) ? P.decodeMonoPcm(url) : Promise.resolve(null);
+    return decode.then(function (d) {
+      const an = (d && window.Acoustic) ? window.Acoustic.analyzePcm(d.pcm, d.sr) : null;
+      let wc = null;
+      if (d && window.Acoustic && single && ipa) {
+        try { wc = window.Acoustic.wordCheck(d.pcm, d.sr, ipa); } catch (e) { wc = null; }
+      }
+      const paint = function (inner) {
+        /* 声学统计保留但折叠：用户说「音高曲线/语速用处不大」，不能当主输出；
+           但直接删掉是丢功能（音高与停顿仍是他自查语调与连读的唯一离线证据），所以收进「更多」。 */
+        let more = "";
+        if (an && an.ok) {
+          const words = String(text || "").trim().split(/\s+/).filter(Boolean).length;
+          const spSec = an.silence ? an.silence.speechSec : 0;
+          const wpm = (spSec > 0.3 && words) ? Math.round(words / (spSec / 60)) : null;
+          const onset = an.onsetSec != null ? an.onsetSec.toFixed(1) : "—";
+          more = '<details class="sd-more"><summary>📈 声学统计（音高曲线 / 停顿 / 语速 · 参考）</summary>' +
+            '<div class="field-note">' + esc(window.Acoustic.describe(an)) + "</div>" +
+            '<div class="field-note">⏱ 开口延迟 <b>' + onset + "s</b> · 出声 <b>" + spSec.toFixed(1) + "s</b>" +
+            (wpm ? " · 有效语速 ≈ <b>" + wpm + " 词/分</b>（跟读场景标准音已停，这是你的复述语速）" : "") +
+            "。</div>" +
+            '<canvas id="shadowPitchCv" width="640" height="96" style="width:100%;max-width:640px;margin-top:6px;border:1px solid var(--line);border-radius:8px"></canvas>' +
+            '<div class="field-note">口径：只测你自己的录音（TTS 原声拿不到音频流，没有对照曲线）。逐词时间戳需要识别服务，本页不做假对齐。</div>' +
+            "</details>";
+        }
+        box.innerHTML = '<div class="sd-title">' + (single ? "🔍 这个词哪里读得不对" : "🔍 这句哪里需要改进") + "</div>" + inner + more;
+        const cv = document.getElementById("shadowPitchCv");
+        if (cv && an && an.ok && window.Acoustic) window.Acoustic.drawPitchCurve(cv, an);
+      };
+      const canAzure = hasAzurePA();
+      if (!canAzure || !d) {
+        paint(offlineHtml(view, wc, tips, an));
+        return { ok: true, engine: "offline", wc: wc, tips: tips, an: an };
+      }
+      paint(offlineHtml(view, wc, tips, an) + '<div class="field-note">⏳ 正在用 Azure 做逐音素评测（同一份录音）…</div>');
+      return azureFromPcm(d.pcm, d.sr, text).then(function (az) {
+        paint(azResultHtml(az) +
+          ((wc || (tips && tips.risks.length))
+            ? '<details class="sd-more"><summary>🔍 离线判定与风险词（参考）</summary>' + offlineHtml(view, wc, tips, an) + "</details>"
+            : ""));
+        return { ok: true, engine: "azure", az: az, wc: wc, tips: tips, an: an };
+      }).catch(function (e) {
+        paint(offlineHtml(view, wc, tips, an) +
+          '<div class="sop-warn">Azure 音素级评测这次没成功：' + esc((e && e.message) || e) +
+          "。上面的离线判定仍然有效；检查 ⚙ 设置里的 Azure Key/Region 与网络后重试。</div>");
+        return { ok: true, engine: "offline", error: String((e && e.message) || e), wc: wc, tips: tips, an: an };
+      });
+    }).catch(function (e) {
+      box.innerHTML = '<div class="sop-warn">录音解码失败，无法做逐词判定：' + esc((e && e.message) || e) +
+        "。请点「再读一次」。</div>";
+      return { ok: false, reason: "decode" };
+    });
+  }
+
   window.Eval4 = {
     render: render,
+    shadowAssess: shadowAssess,
+    /* 供测试：解析 / 音素提示 / PCM 转换都是纯函数；_reset 把 Azure SDK 缓存清空以便桩件注入 */
+    _diag: { parseAzFull: parseAzFull, tipForPhoneme: tipForPhoneme, pcm16k: pcm16k, azResultHtml: azResultHtml, offlineHtml: offlineHtml,
+      _reset: function () { azureSDK = null; azureSDKLoading = null; } },
     /* 供「AI 陪练」四维评分按钮调用：带上场景 tag 与用户本场应答，跳到对应场景并预填 */
     entryPoint: function (tag, answer) {
       try {

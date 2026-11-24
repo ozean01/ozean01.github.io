@@ -171,6 +171,251 @@
     return { medianHz: Math.round(medianHz), rangeSemitones: Math.round(rangeSemitones * 10) / 10, tail: tail, tailDeltaSemitones: Math.round(tailDelta * 10) / 10 };
   }
 
+  /* ==================== 🎓 单词级诊断（逐词跟读用，纯离线）====================
+     来历（2026-11-24 用户反馈）：跟读面板原来只给「音高曲线 + 语速」这类统计，
+     用户明确说「没用，要的是告诉我哪个词读错、正确读法是什么、句子哪处要改」。
+
+     为什么放在本模块：判定只需要**已录到的 PCM + 站内 IPA**，不需要识别服务、不需要模型。
+     单词录音时「音频 ↔ 词」的对齐是平凡的（整段就是这个词），所以可以做下面四件事——
+
+     ① 音节数：IPA 里的元音核个数 vs 实测「能量隆起」个数。差 ≥1 就提示（可能吞音或多读）。
+     ② 重音位置：每个音节取 rms 峰值 + 音高均值，合成响度分，最高者 = 实测重读音节；
+        与 IPA 中 ˈ 之后的元音核序号比对。放错重音会改变词义（CONtract 合同 / conTRACT 收缩），
+        这条最值钱。
+     ③ 词尾摩擦音：只有擦音（/s/ /z/ /f/ /v/ /θ/ /ð/ /ʃ/ /ʒ/ /tʃ/ /dʒ/）能靠高频能量判——
+        对这类尾音看最后 120ms 的高频比是否明显高于元音段；不明亮 → 尾音可能没发出来。
+        /l/ /r/ /m/ /n/ 与元音同为低频持续音，纯 DSP 无法区分「发了」与「吞了」——
+        **不猜、不报**（这类词只给音节数与重音判定）。
+     ④ 长元音时长：/iː/ /uː/ /ɑː/ 这类长音，实测该段时长 < 90ms → 读太短
+        （lead /liːd/ 读成 /lɪd/ 就成了 lid）。
+
+     诚实边界（写死在输出里，不得越界）：
+       · 本判定是**声学参考**，不是音素评分：它能确认「重音落在第 2 音节」「尾音很弱」，
+         但不能确认「你把 /θ/ 读成了 /s/」——那需要音素级模型（Azure 音素级评测 / wav2vec2 深度诊断）。
+       · 所有文案用「可能 / 多半 / 建议」措辞；不给百分制分数（没有标尺，给了就是假的）。
+       · 单词录音才成立：句子录音时音频与词无法对齐，本函数不调用（由调用方保证）。 */
+
+  const VOWELS = ["iː", "uː", "ɑː", "ɔː", "ɜː", "aɪ", "eɪ", "ɔɪ", "aʊ", "oʊ", "ɪə", "eə", "ʊə",
+    "i", "ɪ", "e", "ɛ", "æ", "ɑ", "ɒ", "ɔ", "ʊ", "u", "ʌ", "ɜ", "ə", "ɚ", "ɝ", "y", "ø", "œ", "ɪ", "ɑ"];
+  const LONG_VOWELS = ["iː", "uː", "ɑː", "ɔː", "ɜː"];
+
+  /* 把 IPA 拆成音素 token（与 eval4.phonemeTokens 同一套表，两处独立实现避免跨模块依赖）。 */
+  const IPA_2 = ["tʃ", "dʒ", "ts", "dz", "tr", "dr", "aɪ", "eɪ", "ɔɪ", "aʊ", "oʊ", "ɪə", "eə", "ʊə", "iː", "uː", "ɑː", "ɔː", "ɜː"];
+  const IPA_1 = ["p", "b", "t", "d", "k", "ɡ", "g", "m", "n", "ŋ", "f", "v", "s", "z", "ʃ", "ʒ", "h", "l", "r", "w", "j", "θ", "ð", "æ", "e", "ɪ", "ʊ", "ʌ", "ɒ", "ə", "ɚ", "ɔ", "a", "u", "i", "ɑ", "ɜ", "ɝ"];
+  function ipaTokens(ipa) {
+    const s = String(ipa || "").replace(/[ˈˌ.()\s-]/g, "");
+    const out = [];
+    let i = 0;
+    while (i < s.length) {
+      const two = s.substr(i, 2);
+      if (IPA_2.indexOf(two) !== -1) { out.push(two); i += 2; }
+      else if (IPA_1.indexOf(s[i]) !== -1) { out.push(s[i]); i += 1; }
+      else { i += 1; }
+    }
+    return out;
+  }
+  /* 元音核个数 = 应读出的音节数（ship·wa·ter 三个元音核 → 三音节）。 */
+  function countVowels(ipa) {
+    return ipaTokens(ipa).filter(function (t) { return VOWELS.indexOf(t) !== -1; }).length;
+  }
+  /* 主重音落在第几个元音核（0 起）：数 ˈ 之前的元音核个数。未标注或没有多音节 → null（不判定，不猜）。 */
+  function stressIndex(ipa) {
+    const s = String(ipa || "");
+    const mark = s.indexOf("ˈ");
+    if (mark < 0) return null;
+    const before = ipaTokens(s.slice(0, mark));
+    return before.filter(function (t) { return VOWELS.indexOf(t) !== -1; }).length;
+  }
+  /* IPA 是否以辅音收尾（词尾辅音检测的前提）。 */
+  function endsWithConsonant(ipa) {
+    const tk = ipaTokens(ipa);
+    if (!tk.length) return false;
+    return VOWELS.indexOf(tk[tk.length - 1]) === -1;
+  }
+  /* 是否含长元音（用于「读太短」检查）。 */
+  function hasLongVowel(ipa) {
+    return ipaTokens(ipa).some(function (t) { return LONG_VOWELS.indexOf(t) !== -1; });
+  }
+
+  /* ---- 16k 重采样（线性插值：词级判定对相位不敏感，插值足够） ---- */
+  function resample16k(x, sr) {
+    if (!x || !x.length) return { pcm: x, sr: sr };
+    if (sr === 16000) return { pcm: x, sr: sr };
+    const ratio = sr / 16000;
+    const n = Math.max(1, Math.round(x.length / ratio));
+    const out = new Float32Array(n);
+    for (let i = 0; i < n; i++) {
+      const pos = i * ratio, i0 = Math.floor(pos), i1 = Math.min(i0 + 1, x.length - 1), f = pos - i0;
+      out[i] = x[i0] * (1 - f) + x[i1] * f;
+    }
+    return { pcm: out, sr: 16000 };
+  }
+
+  /* ---- 单词级诊断主函数 ----
+     返回 { ok, expected:{syllables,stress,finalConsonant,longVowel}, measured:{...}, findings:[...] }
+     findings 项：{ kind, sym?, msg, tip?, sev: 'warn'|'info' } */
+  function wordCheck(pcm, sr, ipa) {
+    if (!pcm || !(sr > 0) || pcm.length < sr * 0.15) return { ok: false, reason: "too-short" };
+    const r = resample16k(pcm, sr);
+    const x = r.pcm, s = 16000;
+    const win = Math.round(0.032 * s), hop = Math.round(0.01 * s);
+    const nFrames = x.length >= win ? Math.floor((x.length - win) / hop) + 1 : 0;
+    if (nFrames < 4) return { ok: false, reason: "too-short" };
+    const rms = new Float32Array(nFrames);
+    const f0 = new Float32Array(nFrames);
+    for (let f = 0; f < nFrames; f++) {
+      let sum = 0;
+      for (let i = 0; i < win; i++) { const v = x[f * hop + i] || 0; sum += v * v; }
+      rms[f] = Math.sqrt(sum / win);
+    }
+    /* 成嗓阈值：与 analyzePcm 同口径（p95 的 8%），保证两条链路对「有声」的判断一致。 */
+    const abs = Array.prototype.slice.call(x).map(function (v) { return Math.abs(v); }).sort(function (a, b) { return a - b; });
+    const p95 = abs.length ? abs[Math.floor(abs.length * 0.95)] : 0;
+    const thr = Math.max(0.012, p95 * 0.08);
+    for (let f = 0; f < nFrames; f++) {
+      if (rms[f] < thr) continue;
+      const p = framePitch(x.subarray(f * hop, f * hop + win), s);
+      if (p.clarity >= CLARITY_MIN && p.lag > 0) f0[f] = s / p.lag;
+    }
+    /* 有效区间：首尾成嗓帧，裁掉前后静音 */
+    let first = -1, last = -1;
+    for (let f = 0; f < nFrames; f++) { if (rms[f] >= thr) { if (first < 0) first = f; last = f; } }
+    if (first < 0 || last - first < 3) return { ok: false, reason: "silence" };
+
+    /* 音节切分：rms 包络超过峰值 35% 的连通段；段间间隔 < 60ms 视为同音节（连读/弱读不断开）。 */
+    const peak = (function () { let m = 0; for (let f = first; f <= last; f++) if (rms[f] > m) m = rms[f]; return m; })();
+    const segThr = Math.max(peak * 0.18, thr * 1.5);   /* 低于 0.18×峰值就把「读得轻的音节」全漏掉 */
+    const MERGE_GAP = 0.06;
+    const segs = [];
+    let cur = null;
+    for (let f = first; f <= last; f++) {
+      const on = rms[f] >= segThr;
+      if (!on) continue;
+      if (!cur) { cur = { a: f, b: f, peak: rms[f], f0s: [], f0n: 0 }; }
+      else if ((f - cur.b) * 0.01 >= MERGE_GAP) { segs.push(cur); cur = { a: f, b: f, peak: rms[f], f0s: [], f0n: 0 }; }
+      cur.b = f;
+      if (rms[f] > cur.peak) cur.peak = rms[f];
+      if (f0[f] > 0) { cur.f0s.push(f0[f]); cur.f0n++; }
+    }
+    if (cur) segs.push(cur);
+    /* 极短的碎段（<50ms，多为爆破间隔）并入相邻段，不计音节 */
+    const merged = [];
+    for (let i = 0; i < segs.length; i++) {
+      const sg = segs[i];
+      if ((sg.b - sg.a + 1) * 0.01 < 0.05 && merged.length) { merged[merged.length - 1].b = sg.b; continue; }
+      merged.push(sg);
+    }
+
+    const expected = {
+      syllables: countVowels(ipa),
+      stress: stressIndex(ipa),
+      finalConsonant: endsWithConsonant(ipa),
+      longVowel: hasLongVowel(ipa)
+    };
+    const measured = {
+      syllables: merged.length,
+      stress: null,
+      voicedSec: 0,
+      longestSec: 0,
+      tailHf: null
+    };
+    merged.forEach(function (sg) {
+      measured.voicedSec += (sg.b - sg.a + 1) * 0.01;
+      measured.longestSec = Math.max(measured.longestSec, (sg.b - sg.a + 1) * 0.01);
+    });
+    if (merged.length) {
+      let best = 0, bestScore = -1;
+      merged.forEach(function (sg, i) {
+        const f0m = sg.f0n ? sg.f0s.reduce(function (a, b) { return a + b; }, 0) / sg.f0n : 0;
+        const rmsN = peak > 0 ? sg.peak / peak : 0;
+        const f0N = f0m > 0 ? Math.min(1, f0m / 220) : 0;
+        const score = 0.65 * rmsN + 0.35 * f0N;
+        if (score > bestScore) { bestScore = score; best = i; }
+      });
+      measured.stress = best;
+    }
+
+    const findings = [];
+    /* ① 音节数 */
+    if (expected.syllables > 0 && measured.syllables !== expected.syllables) {
+      const diff = expected.syllables - measured.syllables;
+      findings.push({
+        kind: "syllable", sev: "warn",
+        msg: "音标有 " + expected.syllables + " 个音节，你的录音里有 " + measured.syllables + " 段" +
+          (diff > 0 ? "—— 可能吞了音（常见于词尾辅音、-ed、-s）" : "—— 可能多读了一个音或把音节拆开了"),
+        tip: "放慢，按音标逐音节读一遍，每个元音都读出来"
+      });
+    }
+    /* ② 重音位置 */
+    if (expected.stress != null && measured.stress != null && measured.stress !== expected.stress &&
+        expected.syllables > 1) {
+      findings.push({
+        kind: "stress", sev: "warn",
+        msg: "重音可能在第 " + (measured.stress + 1) + " 个音节，音标要求在第 " + (expected.stress + 1) + " 个音节",
+        tip: "重音一挪意思就变（CONtract 是合同，conTRACT 是收缩）——先把重音那个音节读重、读长，再连起来"
+      });
+    }
+    /* ③ 词尾摩擦音：只有 /s z f v θ ð ʃ ʒ tʃ dʒ/ 这类能靠高频能量判
+       （/l/ /r/ /m/ /n/ 与元音同为低频持续音，纯 DSP 分不出「发了」还是「吞了」——不猜、不报）。
+       判据：词尾 120ms 的高频比（一阶差分能量/总能量）与元音段比。摩擦音应明显更高。 */
+    const FRICATIVE_FINAL = ["s", "z", "f", "v", "θ", "ð", "ʃ", "ʒ", "tʃ", "dʒ"];
+    if (merged.length) {
+      const tk = ipaTokens(ipa);
+      const lastPh = tk[tk.length - 1];
+      if (lastPh && FRICATIVE_FINAL.indexOf(lastPh) !== -1) {
+        const hfRatio = function (aFrame, bFrame) {
+          const a = Math.max(1, aFrame * hop), b = Math.min(x.length, bFrame * hop + win);
+          let d = 0, e = 0;
+          for (let i = a; i < b; i++) { const df = x[i] - x[i - 1]; d += df * df; e += x[i] * x[i]; }
+          return e > 1e-9 ? d / e : 0;
+        };
+        let loud = merged[0];
+        merged.forEach(function (sg) { if (sg.peak > loud.peak) loud = sg; });
+        const vowelHf = hfRatio(loud.a, loud.b);
+        const tailHf = hfRatio(Math.max(first, last - 12), last);   /* 最后 120ms */
+        measured.tailHf = vowelHf > 0 ? Math.round(tailHf / vowelHf * 100) / 100 : null;
+        /* 阈值 1.25：擦音的高频比通常明显高于元音（实测噪声段可达 2 倍以上）；
+           1.02 这类「和元音差不多」才是擦音没发出来的信号。 */
+        if (vowelHf > 0 && tailHf < vowelHf * 1.25) {
+          findings.push({
+            kind: "tail", sev: "warn", sym: "/" + lastPh + "/",
+            msg: "词尾 /" + lastPh + "/ 没有明显的摩擦声（高频能量约为元音段的 " + Math.round(tailHf / vowelHf * 100) +
+              "%，擦音通常要高得多），这个尾音可能没发出来",
+            tip: "词尾擦音要送气、出声：customs /ˈkʌstəmz/ 的 /z/、price list 的 /s/、with 的 /ð/ 都要听得见，别在元音处就停"
+          });
+        }
+      }
+    }
+    /* ④ 长元音时长 */
+    if (expected.longVowel && measured.longestSec > 0 && measured.longestSec < 0.09) {
+      findings.push({
+        kind: "vowel", sev: "warn",
+        msg: "最长的一段只有 " + Math.round(measured.longestSec * 1000) + "ms——长元音（/iː/ /uː/ /ɑː/）要拉够，别读成短音",
+        tip: "lead /liːd/ 说成 /lɪd/ 就成了 lid（盖子）；先把嘴角展开、肌肉绷紧、拖长，再连读"
+      });
+    }
+    /* ⑤ 整体时长参考（只作提示，不计分） */
+    const tk = ipaTokens(ipa);
+    const refSec = tk.length * 0.075 + 0.05;
+    if (measured.voicedSec > refSec * 1.9 && tk.length > 2) {
+      findings.push({
+        kind: "extra", sev: "info",
+        msg: "你读的时间约为参考的 2 倍——可能是把辅音之间补了元音（consonant 之间不要加「呃」）",
+        tip: "每个词都是一个整体：辅音紧接元音，中间不额外加音"
+      });
+    } else if (measured.voicedSec < refSec * 0.5 && tk.length > 2) {
+      findings.push({
+        kind: "clip", sev: "info",
+        msg: "你读的时间只有参考的一半左右——可能整段读得太快，把音吞了",
+        tip: "先求读准，再求读快"
+      });
+    }
+    return {
+      ok: true, expected: expected, measured: measured, findings: findings,
+      conf: "参考判定：基于你的录音与音标的声学比对，不是音素评分"
+    };
+  }
+
   /* ---- 一站式分析 ---- */
   function analyzePcm(pcm, sr) {
     if (!pcm || !(sr > 0) || pcm.length < sr * 0.3) {
@@ -265,7 +510,15 @@
     silenceProfile: silenceProfile,
     pitchStats: pitchStats,
     describe: describe,
-    drawPitchCurve: drawPitchCurve
+    drawPitchCurve: drawPitchCurve,
+    /* 单词级诊断（P0-2，2026-11-24）：逐词跟读的「哪个词哪里读得不对」离线判定 */
+    wordCheck: wordCheck,
+    ipaTokens: ipaTokens,
+    countVowels: countVowels,
+    stressIndex: stressIndex,
+    endsWithConsonant: endsWithConsonant,
+    hasLongVowel: hasLongVowel,
+    resample16k: resample16k
   };
 
   /* 供自动化测试使用。放在文件末尾：本文件内 const 在前，避免 TDZ。 */

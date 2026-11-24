@@ -2416,95 +2416,80 @@
       if (!alive() || report.done) return;
       report.done = true;
       if (State.shadowGuard) { clearTimeout(State.shadowGuard); State.shadowGuard = null; }
-      out('<div style="font-weight:700">⑤ 对比与评分</div>' +
+      /* P0-2/P0-3（2026-11-24 用户反馈）：主输出改成「哪个词哪里读得不对」。
+         旧版这里是音高曲线 + 语速统计，用户明确说没用；声学统计现在降级成折叠的「更多」。 */
+      out('<div style="font-weight:700">⑤ 逐词诊断</div>' +
         shadowAccentHtml(stat, text, rate) +
-        '<div id="shadowAcoustic" style="margin-top:9px"></div>' +
+        '<div id="shadowDiag" class="shadow-diag" style="margin-top:9px"></div>' +
         '<div id="shadowScore" style="margin-top:9px"></div>' +
         (hist.n ? '<div style="margin-top:7px;font-size:12.5px;color:var(--muted)">📈 这个词你已经练了 <b>' + hist.n +
           '</b> 次' + (hist.best ? '，历史最好 <b>' + hist.best + '%</b>' : "") + '。</div>' : ""));
-      fillAcoustic();
+      fillDiagnosis();
+      /* 第三遍：浏览器语音识别（词形命中分）。它是**参考分**，不是发音分；
+         Azure 音素级已在 fillDiagnosis 里用同一份录音做完，不需要用户再读。 */
       scoreIt();
     }
-    /* 🎙 声学细节（P0-1）：把刚录的 blob 解码出 PCM，测音高曲线与停顿——只测你自己的录音。
-       TTS 原声（speechSynthesis）不给页面音频流，没有对照曲线可画；诚实边界见 js/acoustic.js 头注释。 */
-    function fillAcoustic() {
-      const box = document.getElementById("shadowAcoustic");
-      if (!box || !window.Acoustic || !Player.decodeMonoPcm || !State.shadowUrl) return;
-      Player.decodeMonoPcm(State.shadowUrl).then(function (d) {
-        if (!alive() || !box) return;
-        const an = window.Acoustic.analyzePcm(d.pcm, d.sr);
-        if (!an || !an.ok) { box.innerHTML = ""; return; }
-        box.innerHTML =
-          '<div style="font-weight:700">🎙 你的音高曲线（声学实测）</div>' +
-          '<div style="margin-top:4px;color:var(--muted)">纵轴：音高（上高下低）；灰带：≥0.4s 的停顿。平直一条线 = 语调单调。放标准音 A/B 时对照看：句尾该降的降了没、关键词有没有读出高低差。</div>' +
-          '<canvas id="shadowPitchCv" width="640" height="96" style="width:100%;max-width:640px;margin-top:6px;border:1px solid var(--line);border-radius:8px"></canvas>' +
-          '<div style="margin-top:6px;font-size:12.5px;color:var(--muted)">' + esc(window.Acoustic.describe(an)) + '</div>' +
-          (function () {
-            /* 节奏反馈（P2-11）：开口延迟 / 出声时长 / 有效语速——用真实声学数据，仍标「参考」。
-               逐词起始延迟需要 ASR 时间戳，浏览器识别不给——诚实不做，不发明假对齐。 */
-            const words = String(text || "").trim().split(/\s+/).filter(Boolean).length;
-            const spSec = an.silence ? an.silence.speechSec : 0;
-            const rate = (spSec > 0.3 && words) ? Math.round(words / (spSec / 60)) : null;
-            const onset = an.onsetSec != null ? an.onsetSec.toFixed(1) : "—";
-            return '<div style="margin-top:4px;font-size:12.5px;color:var(--muted)">⏱ 开口延迟 <b>' + onset + 's</b>' +
-              ' · 出声 <b>' + spSec.toFixed(1) + 's</b>' +
-              (rate ? ' · 有效语速 ≈ <b>' + rate + ' 词/分</b>（跟读场景原声已停，这是你的复述语速，与 B 感受互相印证）' : '') +
-              '。逐词延迟需语音识别时间戳，本页诚实不做。</div>';
-          })() +
-          '<div style="margin-top:3px;font-size:12px;color:var(--muted)">口径：只测你自己的录音（TTS 原声无法采集对照曲线，请配合 🔁 A/B 回听）。' + (an.capped ? '本次只分析前 30 秒。' : '') + '</div>';
-        const cv = document.getElementById("shadowPitchCv");
-        if (cv) window.Acoustic.drawPitchCurve(cv, an);
-      }).catch(function () {
-        if (box) box.innerHTML = "";   /* 解码失败/环境不支持就不展示，不留假面板 */
+    /* 🎯 逐词诊断（同一份录音）：声学统计 + 离线单词判定 + Azure 音素级（配了 Key 才有） */
+    function fillDiagnosis() {
+      const box = document.getElementById("shadowDiag");
+      if (!box) return;
+      const E = window.Eval4;
+      if (!E || !E.shadowAssess) return;
+      E.shadowAssess({
+        text: text, url: State.shadowUrl, container: box,
+        asrSupported: !!(window.Player && window.Player.recognitionSupported && window.Player.recognitionSupported())
       });
     }
     /* 评分：浏览器在线识别（本地离线识别已于 2026-10-12 整体移除，见 git d5f05d6；录到的 PCM 暂不参与评分） */
+    /* 只保留「没拿到识别结果」这一种结局的说明：录音、回放、逐词诊断都还在。
+       逐词诊断在 report() 里已经用同一份录音跑过（见 fillDiagnosis），这里不再要求用户重读。
+       v1.42.0：识别参考分改成按钮——它只能听实时麦克风，必须再读一遍，不该是流程的默认一步。 */
     function scoreIt() {
       const box2 = document.getElementById("shadowScore");
       if (!box2) return;
-      const done = function (txt) {
-        if (!alive()) return;
-        if (!txt) {
-          box2.innerHTML = '<b style="color:var(--bad)">没识别到语音</b>：靠近麦克风、在安静环境再读一次。' +
-            '（录音已可回放对照，上面的节奏反馈也仍然有效。）' + shadowRetryBtns(text, rate);
+      if (!Player.recognitionSupported || !Player.recognitionSupported()) {
+        box2.innerHTML = shadowNoAsrHtml() + shadowRetryBtns(text, rate);
+        return;
+      }
+      box2.innerHTML = '<div class="field-note">🎯 想要「逐词命中分」也可以：语音识别只能听实时麦克风，需要你<b>再读一遍</b>' +
+        '（识别≠发音，这是参考分，不是发音分）。上面的逐词诊断已经用你刚才那份录音做完了。</div>' +
+        '<button class="btn btn-soft btn-sm" data-action="shadow-asr-eval" data-text="' + esc(text) + '" data-rate="' + rate +
+        '">🎯 再读一遍并给词形命中分</button>' + shadowRetryBtns(text, rate);
+    }
+    /* 用户点了「再读一遍并给词形命中分」才走识别（结果写回同一个 #shadowScore 容器） */
+    function shadowAsrEval(el) {
+      const box = el && el.closest ? el.closest(".shadow-out") : null;
+      const txt = String(el && el.getAttribute("data-text") || "").trim();
+      const box2 = document.getElementById("shadowScore");
+      if (!box || !box2 || !txt) return;
+      const out = function (html) { box2.innerHTML = html; };
+      const done = function (t) {
+        if (!t) {
+          out('<div class="field-note">🎯 <b>语音识别这次没拿到结果</b>（识别走浏览器在线服务，火狐不支持、Chrome 需代理）。' +
+            '上面的<b>逐词诊断</b>用的是你自己的录音，不受影响。</div>' + shadowRetryBtns(text, rate));
           return;
         }
-        const ev = evaluateSpeech(text, txt);
-        hist.n++; if (ev.acc > hist.best) hist.best = ev.acc;
-        box2.innerHTML = evalResultHtml(text, txt) +
-          '<div style="margin-top:7px;font-size:12.5px;color:var(--muted)">本次 <b>' + ev.acc + '%</b> · 历史最好 <b>' +
-          hist.best + '%</b> · 已练 ' + hist.n + ' 次' +
-          (hist.best > ev.acc ? ' —— 别急，把标红的词单独练两遍再整句读。' : '') + '</div>' +
-          shadowRetryBtns(text, rate);
+        const ev = evaluateSpeech(txt, t);
+        out(evalResultHtml(txt, t) + shadowRetryBtns(text, rate));
       };
-      /* 逐词评分走**浏览器语音识别**（Edge 走 Azure、国内可达）。这就是唯一路径了——
-         本地离线识别已于 2026-10-12 整体移除（见 README §6-8）。 */
-      const onlinePath = function (note) {
-        if (!alive()) return;
-        if (!Player.recognitionSupported()) { box2.innerHTML = shadowNoAsrHtml() + shadowRetryBtns(text, rate); return; }
-        box2.innerHTML = (note ? '<div style="color:var(--muted)">' + note + '</div>' : "") +
-          '<div style="color:var(--muted)">⏳ 用<b>语音识别</b>评分：请<b>再读一遍</b>「' + esc(text) + '」…（说完自动停）</div>';
-        Player.micRequest().then(function () {
-          if (!alive()) return;
-          if (State.shadowRec) { try { State.shadowRec.stop(); } catch (e) { /* ignore */ } }
-          State.shadowRec = Player.recognize({
-            lang: "en-US", maxMs: 4000,
-            onError: function (err) {
-              State.shadowRec = null;
-              if (!alive()) return;
-              const m = micMsg(err);
-              box2.innerHTML = '这次没拿到识别结果（' + esc(m) + '）。' + shadowRetryBtns(text, rate);
-            },
-            onEnd: function (txt) { State.shadowRec = null; done(txt); }
-          });
-          if (!State.shadowRec) box2.innerHTML = '识别不可用。' + shadowRetryBtns(text, rate);
-        }).catch(function (err) {
-          if (!alive()) return;
-          box2.innerHTML = esc(micMsg(err)) + shadowRetryBtns(text, rate);
+      if (!Player.recognitionSupported()) { out(shadowNoAsrHtml() + shadowRetryBtns(text, rate)); return; }
+      out('<div style="color:var(--muted)">⏳ 用<b>语音识别</b>评分：请<b>再读一遍</b>「' + esc(txt) + '」…（说完自动停）</div>');
+      Player.micRequest().then(function () {
+        if (State.shadowRec) { try { State.shadowRec.stop(); } catch (e) { /* ignore */ } }
+        State.shadowRec = Player.recognize({
+          lang: "en-US", maxMs: 4000,
+          onError: function (err) {
+            State.shadowRec = null;
+            out('这次没拿到识别结果（' + esc(micMsg(err)) + '）。' + shadowRetryBtns(text, rate));
+          },
+          onEnd: function (t) { State.shadowRec = null; done(t); }
         });
-      };
-      onlinePath("");
+        if (!State.shadowRec) out('识别不可用。' + shadowRetryBtns(text, rate));
+      }).catch(function (err) {
+        out(esc(micMsg(err)) + shadowRetryBtns(text, rate));
+      });
     }
+
 
     if (P.repeat) {
       listen(1);
@@ -4201,6 +4186,9 @@
       /* 2026-10-11 使用反馈：跟读（不需要识别，火狐也能用）与评测（需要识别）分开 */
       case "shadow": shadowRun(el); break;
       case "shadow-eval": shadowEval(el); break;
+      /* v1.42.0：语音识别参考分改成**按钮触发**——它只能听实时麦克风，必须再读一遍；
+         默认不再自动弹，避免把「再读一次」当成流程必需（用户反馈的直接来源）。 */
+      case "shadow-asr-eval": shadowAsrEval(el); break;
       /* 跟读闭环的收尾与重来：用户自己控制"我说完了"，并可就地再读一次看涨分 */
       case "shadow-stop": if (State.shadowStop) State.shadowStop(); break;
       case "shadow-retry": shadowRerun(el); break;

@@ -11,7 +11,23 @@
      iOS 配额吃紧时外壳可能被连带淘汰。
    更新流程：改动文件后把 CACHE 版本号 +1；新 SW 安装完成会通知页面弹「有新版本」。 */
 
-const CACHE = "fte-v160";   /* ★ v1.41.0 船务术语补丁批（2026-11-21）：
+const CACHE = "fte-v161";   /* ★ v1.42.0 跟读逐词诊断批（P0-2/P0-3 · 2026-11-24，用户反馈直接驱动）：
+                              用户原话：「输出一堆音高曲线/语速对我用处不大，需要的是告诉我哪个单词读的不对、
+                              正确读法是什么，或者句子中哪个地方需要改进。」
+                              · js/eval4.js：新增 shadowAssess（一份录音多路判定）+ Azure 音素级逐音素解析
+                                （Words[].Phonemes[]，PhonemeLevel）+ 逐词渲染（最弱音素 → 正确音标 + 口型）；
+                                声学统计从主输出降级为 <details> 折叠项。
+                              · js/acoustic.js：新增 wordCheck（音节数 / 重音位置 / 词尾擦音高频比 / 长元音时长），
+                                纯离线、Node 可测；只对单词录音生效（句子无法对齐，不猜）。
+                              · js/phonemes.js：新增 sentenceRisks / sentenceTips（句子风险清单 + 语调方向），
+                                风险词来自站内 HIGH_RISK 与词库音标，不靠拼写猜。
+                              · js/app.js：跟读面板 report() 改为 fillDiagnosis()；语音识别参考分改成按钮
+                                （它只能听实时麦克风、要再读一遍，不再作为流程默认一步）；删除旧 fillAcoustic。
+                              · css/style.css：.shadow-diag / .az-row / .az-p 等诊断样式（红/黄/绿音素 chip）。
+                              本批无新脚本、无新路由、无新导航项；PRECACHE 清单与指纹不变（仍 69 条），
+                              按纪律升 CACHE 并刷新基线。
+
+                              —— 上一批：v1.41.0 船务术语补丁批（2026-11-21）——
                               · js/data-ocean.js（U13）末尾追加 23 条船务术语：提单种类 10（正本/副本/已装船/
                                 待运/联运/直达/多式联运/班轮/清洁/不清洁）、箱型运输模式 2（MLB / A-W）、
                                 计费单位 3（W/T、M/T、W/M）、装运条款 8（partial / immediate / prompt /

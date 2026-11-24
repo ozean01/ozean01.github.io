@@ -14,7 +14,68 @@
 (function () {
   "use strict";
 
-  window.Phonemes = { render: render };
+  /* ---------------- 🎯 句子里哪些词最容易读错（P0-3，2026-11-24） ----------------
+     来历（用户原话）：「需要的是告诉我哪个单词读的不对，正确读法是什么，或者句子中哪个地方需要改进」。
+     跟读句子时音频与词无法对齐（浏览器识别不给时间戳），所以**不猜哪个词读错了**，
+     只做能确定的事：按音标把句子里的词过一遍，把「词库里会出事故的音」标出来——
+     这是可核验的清单（依据是 IPA 本身），不是声学分。 */
+  function tokenizeSentence(text) {
+    return String(text || "").toLowerCase()
+      .replace(/[^a-z0-9'\- ]/g, " ").split(/\s+/).filter(Boolean);
+  }
+  /* 高危音命中：用 HIGH_RISK 的 pick 词与音素符号。返回命中列表
+     [{ word, phoneme, sym, name, risk, tip, soundLike, item }]，按出现顺序、去重。 */
+  function sentenceRisks(text) {
+    const words = tokenizeSentence(text);
+    const joined = " " + words.join(" ") + " ";
+    const out = [];
+    const seen = {};
+    HIGH_RISK.forEach(function (g) {
+      (g.pick || []).forEach(function (phrase) {
+        const p = String(phrase).toLowerCase();
+        if (!p) return;
+        /* 短语按整串匹配；单词按词边界匹配（避免 valid 命中 validity 之外的东西） */
+        const hit = p.indexOf(" ") >= 0 ? (joined.indexOf(" " + p + " ") >= 0)
+          : (new RegExp("(^|\\s)" + p.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "(\\s|$)")).test(joined);
+        if (!hit || seen[p]) return;
+        seen[p] = true;
+        const kw = findWord(phrase);
+        out.push({
+          word: kw ? kw.w : phrase,
+          ipa: kw ? kw.ipa : "",
+          cn: kw ? kw.cn : "",
+          unitId: kw ? kw.unitId : null,
+          phoneme: g.sym, sym: g.sym, name: g.name,
+          risk: g.risk, tip: g.tip
+        });
+      });
+    });
+    return out;
+  }
+  /* 句子级改进清单：风险词 + 句尾语调建议（陈述句该降 / 一般疑问句该升）。
+     语调部分只给「该往哪个方向」，不声称测过用户录音——测音高是 acoustic.js 的事。 */
+  function sentenceTips(text) {
+    const risks = sentenceRisks(text);
+    const t = String(text || "").trim();
+    const isQ = /\?\s*$/.test(t);
+    /* 特殊疑问句（what/why/how…）句尾下降；一般疑问句（Can/Could/Do/Is…）句尾上升。
+       别把 Can/Could/Do 当疑问词——它们是助动词，这类问句恰恰要上升。 */
+    const isWh = /^(what|when|where|who|whom|whose|why|how|which)\b/i.test(t);
+    let tone;
+    if (isQ && isWh) tone = { dir: "fall", msg: "特殊疑问句（What / Why / How…）：句尾**下降** ↘。" };
+    else if (isQ) tone = { dir: "rise", msg: "一般疑问句（Can / Could / Do…）：句尾**上升** ↗，让客户听出你在问。" };
+    else tone = { dir: "fall", msg: "陈述句：句尾**下降** ↘，最后两三个词别往上飘，否则听起来像不确定。" };
+    /* 意群：句中逗号/and/but/so 处可停半拍 */
+    const chunkMarks = [];
+    String(text || "").split(/,/).forEach(function (seg) { if (seg.trim()) chunkMarks.push(seg.trim()); });
+    return {
+      risks: risks,
+      tone: tone,
+      chunks: chunkMarks.length > 1 ? chunkMarks : [],
+      phrases: risks.length ? risks.map(function (r) { return r.phoneme; }).join(" ") : ""
+    };
+  }
+  window.Phonemes = { render: render, sentenceRisks: sentenceRisks, sentenceTips: sentenceTips, findWord: findWord };
   /* 注：测试钩子 _t 在文件末尾赋值——INVENTORY / SKIP / PHONEMES 都是 const，
      在声明前引用会触发 TDZ 直接抛错（曾在加载期整模块失败）。 */
 
@@ -651,6 +712,7 @@
     tokenize: tokenize, INVENTORY: INVENTORY, SKIP: SKIP,
     PHONEMES: PHONEMES, buildIndex: buildIndex, NAMES: NAMES,
     HIGH_RISK: HIGH_RISK, findWord: findWord, highRiskHtml: highRiskHtml,
+    sentenceRisks: sentenceRisks, sentenceTips: sentenceTips, tokenizeSentence: tokenizeSentence,
     STRESS_PAIRS: STRESS_PAIRS, stressPairsHtml: stressPairsHtml,
     repOptions: repOptions, gapOptions: gapOptions, shadowWord: shadowWord, REP_BOUNDS: REP_BOUNDS
   };
