@@ -1,4 +1,4 @@
-/* ============ 软包装外贸英语 · 应用主逻辑 ============ */
+
 /* ---------------------------------------------------------------------
    本文件 = 路由 + 全部页面渲染器 + 交互（单一编排器，引擎已拆到独立文件）；
    一个 IIFE 共享 State/progress/DATA 等私有状态，零构建前提下不物理拆分。
@@ -158,9 +158,8 @@
     recordSnapshot();                 // 每次学习动作后，按「每日一次」记录效果快照（去重，几乎零开销）
   }
 
-  /* ---------------- 学习走势（本地效果快照，纯本地、零网络） ----------------
-     把「已掌握词 / 整体保持率 / 7 天到期数 / 完成单元」每天记一次快照，
-     首页画一条趋势，让你自己看得见"学得对不对 / 有没有变好"，而非靠宣称。 */
+  /* 学习走势（本地效果快照，纯本地、零网络）：每天记一次「已掌握词 / 整体保持率 / 7 天到期数 /
+     完成单元」，首页画趋势，让用户自己看见学得对不对、有没有变好，而不是靠宣称。 */
   const HIST_MAX = 90;   /* 最多保留 90 天 */
   function loadHistory() {
     try { return JSON.parse(localStorage.getItem(HIST_KEY)) || []; } catch (e) { return []; }
@@ -282,12 +281,10 @@
   function unitLearned(u) { return unitWords(u).filter(function (w) { return progress.learned[w.id]; }).length; }
   function unitPct(u) { return Math.round(unitLearned(u) / Math.max(1, u.vocab.length) * 100); }
 
-  /* ---- 单元「完成」的定义（P2）----
-     旧口径是「词汇 100%」——U11 有 201 个专业词，实际几乎不可能达成，于是「完成度」
-     这个指标形同虚设：认真学完一个单元，进度条仍显示未完成，看板/路径/首页全部不推进。
-     新口径：掌握达 UNIT_DONE_PCT 即算完成（或手动标记完成）。
-     跟读进度不设为硬门槛（否则从不走「五阶段闯关」的用户永远无法完成），
-     只作为并列显示的补充指标 + 提示。 */
+  /* 单元「完成」的定义（P2）：旧口径「词汇 100%」对 U11（201 个专业词）几乎不可达成，
+     完成度形同虚设——认真学完仍显示未完成，看板/路径/首页全不推进。新口径：掌握达
+     UNIT_DONE_PCT 即算完成（或手动标记）。跟读进度不设硬门槛（否则从不走「五阶段闯关」
+     的用户永远无法完成），只作并列补充指标 + 提示。 */
   const UNIT_DONE_PCT = 80;
   /* 五阶段闯关「全部走完」的阈值：markStage 存的是 idx+1，最后一个阶段（完成）落在 5。
      必须与下方 STAGE_DEFS 的条数一致（test-home.js 里有断言守住这个耦合）。 */
@@ -297,14 +294,11 @@
   }
 
   /* ---- 出口能力的「证据」判定（P1-3）----
-     问题：单元「完成」只看词汇掌握 80% 或用户手动标记，与 js/outcomes.js 的能力断言
-     **零耦合**——用户可以零产出标完 19 个单元，页面照样宣称「能独立回复 8D 客诉」。
-     承诺与证据必须连上。口径（保守：宁可不认，也不误认）——按该单元断言的 anchor
-     精确匹配站内真实产出物：
-       · sop    → fte-sop-v1 里该步骤被勾选
-       · eval4  → 四维成绩历史里存在同一场景（标题精确相等）
-       · write  → 作品集里存在同一场景 / 同一封来信（有独立稿时额外标注）
-     **手动「标记完成」永远不算证据**——它只是自我声明，不是产出。 */
+     问题：单元「完成」只看词汇 80% 或手动标记，与 js/outcomes.js 的能力断言**零耦合**——
+     用户可零产出标完 19 个单元，页面照样宣称「能独立回复 8D 客诉」。承诺与证据必须连上。
+     口径（宁可不认，不误认）：按该单元断言的 anchor 精确匹配站内真实产出物——
+     sop → fte-sop-v1 里该步被勾选；eval4 → 四维历史里有同一场景（标题精确相等）；
+     write → 作品集里有同一场景/同一封来信（有独立稿时额外标注）。**手动「标记完成」永不算证据**。 */
   function readLS(key) { try { return JSON.parse(localStorage.getItem(key)); } catch (e) { return null; } }
   function outcomeEvidence(u) {
     const items = (window.FTE_OUTCOMES && window.FTE_OUTCOMES.items) || {};
@@ -347,13 +341,10 @@
   }
   function lastEval4Total() { const e = lastEval4(); return e ? e.total : null; }
 
-  /* ---- 进度主键：内容键（P1-C2 预留，P2-G 消费）----
-     现状：主键 = 单元 id + 词序号（wordId，见上），即「单元 id 直接当主键」。
-     P2-G 起：同一份内容可以有多个「入口 id」（多主题入口），但内容键唯一——多条入口 id
-     映射到同一内容键，进度只记一次，否则同一单元会被数两遍（P2-G 门禁 1 的硬前提）。
-     别名为空 ⇒ contentKeyOf 是恒等、dedupeUnits 是保序恒等，**当前行为逐字节不变**，
-     因此本项可以零风险先落地；将来给单元挂第二个入口 id 时，必须同时配 CONTENT_ID_ALIAS，
-     否则 tools/test-home.js 的 recordUnits().length === 19 断言会立刻失败。 */
+  /* 进度主键：内容键（P1-C2 预留，P2-G 消费）。现状 = 单元 id + 词序号。P2-G 起同一份内容可有多个
+     「入口 id」但内容键唯一：多条入口 id 映射到同一内容键、进度只记一次，否则同一单元被数两遍。
+     别名为空时两个函数都是恒等、行为逐字节不变，可零风险先落地；将来挂第二个入口 id 必须同时配
+     CONTENT_ID_ALIAS，否则 test-home.js 的 recordUnits().length === 19 会红。 */
   const CONTENT_ID_ALIAS = {};                    // 入口 id -> 内容 id，默认空
   function contentKeyOf(unitId) {                 // ① 单元 id → 内容键
     let k = String(unitId), seen = {};
@@ -370,15 +361,12 @@
   }
   function recordUnits() { return dedupeUnits(DATA.units); }   // ③ 所有「进度计数」的统一输入
 
-  /* ---- M 的口径（P1-C2；第二阶段 P4 改口径）----
-     M = 已完成单元数：单元内**已自评标记**的词汇达 UNIT_DONE_PCT(=80%)，或用户手动「标记为已完成」；
-     每个单元只计一次。
-     判定一律复用 unitDone()（上），**不在展示处另写一套判定式**——「口径唯一」是这个数字
-     能被信任的前提。同一句话既作 M 行的可见说明（触屏端也读得到），又作它的 title 提示，
-     两处同源故必然逐字一致。 */
-  /* ⚠️「已自评标记」不是"已掌握"：全站唯一写点是词汇行上的 ✓ 按钮（toggle-learn），
-     与 FSRS 记忆状态零耦合（js/flashcards.js 的 isLearned 在生产代码里从未被调用）。
-     把自评叫"掌握"正是站点铁律里反对的"口径大于效度"，故口径串一律写「已自评标记」。 */
+  /* M 的口径（P1-C2 → P4 改口径）：M = 已完成单元数，单元内**已自评标记**的词汇达
+     UNIT_DONE_PCT(=80%) 或用户手动「标记为已完成」，每单元只计一次。判定一律复用 unitDone()，
+     不在展示处另写判定式（口径唯一才可被信任）；同一句话既作 M 行可见说明又作 title，同源即逐字一致。 */
+  /* ⚠️「已自评标记」不是「已掌握」：唯一写点是词汇行的 ✓（toggle-learn），与 FSRS 记忆状态零耦合
+     （js/flashcards.js 的 isLearned 生产代码从未调用）。把自评叫「掌握」正是本站反对的
+     「口径大于效度」，故口径串一律写「已自评标记」。 */
   const UNIT_M_BASIS = "已完成 = 该单元内已自评标记的词汇达 " + UNIT_DONE_PCT +
     "%，或已手动标记完成；与首页「已完成单元」同一口径，每个单元只计一次。（✓ 是自评标记，不是记忆状态）";
   /* 该单元已有几段对话把五阶段闯关走完（progress.stage 的 key 是「单元id-对话序号」） */
@@ -520,9 +508,8 @@
      为何不直接删掉被合并的路由：静态站没有服务端重定向，#/listen 这类地址可能已被
      分享出去或写进了别处的链接，删掉即 404。 */
   const MERGED_PAGES = {
-    /* 课程：19 单元是内容，测起点是「该从哪学」的诊断。
-       专家意见：自测产出就是「从第几单元开始」，保留一级会让「从哪开始」再次分叉，
-       正是 P0 治过的病；但它只用一次，故不做首个 tab。 */
+    /* 课程：19 单元是内容，测起点是「该从哪学」的诊断。专家意见：自测产出就是「从第几单元
+       开始」，保留一级会让「从哪开始」再次分叉（P0 治过的病）；它只用一次，故不做首个 tab。 */
     units: {
       tabs: [
         { k: "path", label: "📚 按路径学 · 19 单元", render: function () { renderUnits(); } },
@@ -549,12 +536,10 @@
         { k: "subtitle", label: "📺 逐句点读", render: function () { window.Subtitle.render(); } }
       ]
     },
-    /* 口语测评：按【练 / 评】分族，而不是按「口语」分族。
-       培训师论证：五阶段闯关（盲听→听写→复述）是需要整块时间的深水区，四维是评分，
-       硬凑一个入口两个都死；真正同族的是三个**评分类**——四维、自由表达、水平概览。
-       信息架构专家补：概览必须仍是默认首屏，否则用户丢掉「我现在几级」的锚点。
-       培训师补：自由表达是最易被弃用的功能（要即兴开口、无真人反馈时分数两周不动就再不碰），
-       而概览是天天打开看进度的页面——故自由表达降为页内 tab，不得反客为主。 */
+    /* 口语测评：按【练 / 评】分族而非按「口语」分族。理由：五阶段闯关（盲听→听写→复述）要整块
+       时间，四维是评分，硬凑一个入口两个都死；真正同族的是三个**评分类**（四维、自由表达、概览）。
+       概览必须仍是默认首屏（用户要「我现在几级」的锚点）；自由表达最易被弃用（无真人反馈时
+       分数两周不动就再不碰），故降为页内 tab，不得反客为主。 */
     speaking: {
       tabs: [
         { k: "speaking", label: "📡 口语水平概览", render: function () { window.SpeakingRadar.render(); } },
@@ -732,7 +717,6 @@
     window.scrollTo(0, 0);
   }
 
-  /* ================= 首页 ================= */
   /* ---- 首页「分区导航」：把全站按能力分成 6 个区，一页讲清“从哪开始 + 各区干嘛”，
         顶部可点 ⭐ 收藏到常用（Flo 式一页分区 + 收藏）。区别于原有“用户旅程 Tab”，
         这块是“全局地图”，让新用户一眼看懂全站结构、不迷路。 ---- */
@@ -1470,7 +1454,7 @@
     const latest = list.filter(function (r) {
       return r && (typeof r.term === "number" || typeof r.flu === "number" || typeof r.acc === "number" || typeof r.log === "number");
     })[0] || null;
-    const azLatest = list.filter(function (r) { return r && r.src === "azure" && (typeof r.azPron === "number" || typeof r.azAcc === "number"); })[0] || null;
+    const azLatest = list.filter(function (r) { return r && (r.src === "azure" || r.src === "xfyun") && (typeof r.azPron === "number" || typeof r.azAcc === "number"); })[0] || null;
     const dims = [
       { k: "term", label: "跟读词形命中", src: "跟读·ASR 转写" }, { k: "flu", label: "词形完整度", src: "跟读·同一 ASR 对齐" },
       { k: "acc", label: "应答准确性", src: "应答·AI 判断" }, { k: "log", label: "表达逻辑", src: "应答·同一次 AI 判断" }
@@ -1487,7 +1471,7 @@
     }).join("");
     const azBars = azLatest ? `
       <div class="e4-bars" style="margin-top:10px;border-top:1px dashed var(--line);padding-top:10px">
-        <div class="field-note" style="width:100%;margin:0 0 6px">🔎 Azure 音素级（<b>另一套量表</b>，与上面的四维不换算、不平均）</div>
+        <div class="field-note" style="width:100%;margin:0 0 6px">🔎 ${azLatest.src === "xfyun" ? "讯飞 ISE" : "Azure"} 音素级（<b>另一套量表</b>，与上面的四维不换算、不平均）</div>
         ${[["官方发音总分", azLatest.azPron], ["音素准确率", azLatest.azAcc], ["官方流利度", azLatest.azFlu]].map(function (x) {
           const v = typeof x[1] === "number" ? x[1] : null;
           const col = v == null ? "var(--muted)" : (v >= 80 ? "var(--ok)" : v >= 50 ? "var(--accent)" : "var(--bad)");
@@ -1498,8 +1482,8 @@
       return r && !r.src && typeof r.term === "number" && typeof r.acc === "number";
     }).length;
     const rows = list.map(function (r, i) {
-      const isAz = r && r.src === "azure";
-      const score = isAz ? "Azure 音素级" : (r.total == null ? "—" : r.total + " 分");
+      const isAz = r && (r.src === "azure" || r.src === "xfyun");
+      const score = isAz ? (r.src === "xfyun" ? "讯飞音素级" : "Azure 音素级") : (r.total == null ? "—" : r.total + " 分");
       const date = new Date(r.time).toLocaleDateString("zh-CN", { month: "numeric", day: "numeric" });
       return `<span class="e4-his-chip">${r.icon} ${esc(r.title)} · ${score} · ${date}${i === 0 ? ' <b style="color:var(--ok)">最新</b>' : ""}</span>`;
     }).join("");
@@ -1612,15 +1596,12 @@
     </a>`;
   }
 
-  /* ================= 课程列表 ================= */
   function renderUnits() {
-    /* M = 已完成单元数：单元内已掌握词汇达 UNIT_DONE_PCT，或用户手动「标记为已完成」；
-       每个单元只计一次。判定复用 unitDone()，本页不另写判定式（口径唯一，见 UNIT_M_BASIS）。
-       计数与分母都走 recordUnits()：P2-G 若给同一内容挂多个入口 id，分子分母必须一起去重，
-       否则「分子去重、分母不去重」会造出比现状更坏的大分母失真。
-       写法：分子在前（「已完成 M / N 单元」）——全站既有进度语句一律分子在前（路径区阶段徽标、
-       首页「已完成单元」、页头已掌握词、SOP 完成度），把总数放首位会成为全站唯一例外，
-       且与本页路径 chip 的顺序冲突（t2 §1.2 的选定写法②）。 */
+    /* M = 已完成单元数（单元内已掌握词汇达 UNIT_DONE_PCT，或手动标记，每单元只计一次）。
+       判定复用 unitDone()，本页不另写判定式（口径唯一，见 UNIT_M_BASIS）。计数与分母都走
+       recordUnits()：P2-G 若给同一内容挂多个入口 id，分子分母必须一起去重，否则会出现大分母失真。
+       写法分子在前（「已完成 M / N 单元」）：全站既有进度语句一律分子在前，把总数放首位会成为
+       唯一例外，且与本页路径 chip 顺序冲突（t2 §1.2 写法②）。 */
     const doneCount = recordUnits().filter(unitDone).length;
     app.innerHTML = `
     <div class="page-head">
@@ -1658,7 +1639,6 @@
   /* 中国外贸人高频易错点：已拆分至 js/mistakes-page.js（A4 拆分试点，init(ctx) 注入路径）。
      app.js 只保留一行路由委托与事件转发，见 renderRoute 的 mistakes 分支与 click 委托。 */
 
-  /* ================= 单元详情 ================= */
   function renderUnit(route) {
     const u = getUnit(route.id);
     const tab = State.unitTab;
@@ -2121,7 +2101,6 @@
     </div>`;
   }
 
-  /* ================= 朗读控制 ================= */
   function playWord(id) {
     const w = wordById(id);
     if (!w) return;
@@ -2145,17 +2124,13 @@
     });
   }
 
-  /* ============ 词级跟读评测（真实使用反馈新增，2026-10-11）============
-     反馈原文：「单词及句子我只能听系统播放，我还需要跟读及评分以帮助我纠正发音，这个功能缺失」。
-     实测两条根因：
-       ① 跟读只存在于音素页 / 听说训练 / 四维实战，而**看词的词汇表只有 🔊 与 ▶**；
-       ② Chrome 的识别走 Google 服务器，国内不可达 → 即使找到入口，说完也出不来分。
-     本函数把词级跟读补到词汇表；识别走 `Player.recognize`（浏览器语音识别，**推荐 Edge**：
-      它的识别走 Azure、国内可达；Chrome 的走 Google、通常不可达）。
-      （2026-10-11~12 一度还有一条"本机离线识别"的路径，因小模型在行业术语上错得太多已整体移除，
-       见 README §6-8。）
-     诚实口径沿用全站：这是 ASR 转写的**词形命中**参考分，不是声学发音评分；
-     要真正的发音分用四维实战的「Azure 音素级评测」，练口型去「音素与辨音」。 */
+  /* 词级跟读评测（2026-10-11 真实使用反馈）。反馈原话：单词和句子只能听系统播放，需要能跟读
+     并评分来纠正发音。两条根因：① 跟读只在音素页/听说训练/四维实战，词汇表只有 🔊 与 ▶；
+     ② Chrome 识别走 Google 服务器国内不可达，即使有入口也出不来分。故把词级跟读补进词汇表，
+     识别走 Player.recognize（**推荐 Edge**：走 Azure 国内可达；Chrome 走 Google 通常不可达）。
+     诚实口径：这是 ASR 转写的**词形命中**参考分，不是声学发音评分；要发音分用四维实战的
+     「音素级评测」，练口型去「音素与辨音」。（2026-10-11~12 曾有的本机离线识别因小模型在行业
+     术语上错得太多已整体移除，见 README §6-8。） */
   function startWordShadow(id, el) {
     const w = wordById(id);
     if (!w) return;
@@ -2686,7 +2661,6 @@
     scrollLineIntoView(s.dlgIdx, 0);
   }
 
-  /* ================= 单词卡 ================= */
   function renderFlash() {
     const s = State.flash;
     if (!s) {
@@ -3151,7 +3125,6 @@
     renderFlash();
   }
 
-  /* ================= 测验 ================= */
   function renderQuiz() {
     const s = State.quiz;
     if (!s) {
@@ -3450,7 +3423,6 @@
     renderQuiz();
   }
 
-  /* ================= 听说训练 ================= */
   function renderSpeak(route) {
     const dueSeg = route && route.seg;
     /* 从「今日」的到期深链进来时，若手上还留着**另一段**的会话，先放掉它，
@@ -3463,7 +3435,6 @@
     else renderShadow(s);
   }
 
-  /* ================= 五阶段闯关（盲听→精听跟读→听写→复述→完成） ================= */
   const STAGE_DEFS = [
     { k: "listen", n: "①", label: "盲听" },
     { k: "shadow", n: "②", label: "精听跟读" },
@@ -4043,7 +4014,6 @@
     }
   }
 
-  /* ================= 搜索 ================= */
   function renderSearch(route) {
     const q = route.q || "";
     const results = q ? queryIndex(q).slice(0, 30) : [];
@@ -4070,7 +4040,6 @@
     </div>`;
   }
 
-  /* ================= 事件委托 ================= */
   /* v1.39.2：点「发音」前先收跟读面板：面板不自闭会一直写着「随后自动开始录音」（像点发音弹出录音），
      且录音中放 TTS 会把系统声音录进去。只收 UI 与停本轮识别，不动已录回放。 */
   function closeShadowForPlayback() {
@@ -4678,7 +4647,6 @@
       : '<div class="empty"><div class="e-icon">🔍</div>没有找到与「' + esc(q) + '」相关的内容</div>';
   });
 
-  /* ================= AI 教练使用手册 + 每日 20 分钟训练 ================= */
   const TRAIN_SEGS = [
     { label: "热身", min: 3, goal: "答 2-3 个简单问题，让嘴巴进入英语状态",
       prompt: "Warm-up: let me ask you 2 or 3 easy questions. Just answer them to warm up your mouth." },
@@ -4726,17 +4694,13 @@
   }
   function coachCreditSecs() { coachAddSecs(1); }
 
-  /* ---------------- 活跃日台账（P3）：旗舰路径也要记账 ----------------
-     问题（评估发现）：progress.coachDays 的唯一写入点是 coachPersist()，而它只被 #/coach 的
-     20 分钟计时器调用。于是**只走「今日」五步清单的用户**（听产品话、走默认路径的那批人）
-     热力图永远全空、首个徽章永不解锁、周报里没有数据 —— 恰恰是核心用户拿不到反馈。
-     修法（只加台账，不加功能、不加导航/路由/第 6 步）：
-       · activeDays：日期 → 当日活跃分钟。写点就在 coachAddSecs()，因为它是全站时长的唯一入口。
-       · 撤销打勾会走 creditMin(-step.min)（js/today.js:617）→ 分钟可能减到 0 → **必须删键**，
-         否则徽章用 Object.keys().length 会把"被完全撤销的日子"算成活跃日（假解锁）。
-       · 历史迁移：首次运行时用 coachDays ∪ studioDays 回填一次并**落盘**，老用户历史不丢；
-         此后手动删掉的那天不会被再次回填复活。
-       · coachDays 保持原义（#/coach 计时器分钟），读取端一律优先 activeDays、缺失时取较大值。 */
+  /* 活跃日台账（P3）：旗舰路径也要记账。问题：progress.coachDays 的唯一写入点是 coachPersist()，
+     只被 #/coach 计时器调用，于是只走「今日」五步清单的核心用户热力图全空、徽章永不解锁。
+     修法（只加台账，不加功能/导航/路由/第 6 步）：activeDays = 日期→当日活跃分钟，写在
+     coachAddSecs()（全站时长唯一入口）；撤销打勾走 creditMin(-step.min) 到 0 时**必须删键**，
+     否则徽章按 Object.keys().length 会把被完全撤销的日子算成活跃日（假解锁）；首次运行用
+     coachDays ∪ studioDays 回填一次并落盘，老用户历史不丢、手动删掉的那天不会复活；
+     coachDays 保持原义，读取端优先 activeDays、缺失取较大值。 */
   function activeDaySet() {
     const p = progress;
     if (!p.activeDays) p.activeDays = {};
@@ -5383,6 +5347,16 @@
     const azurePA = document.getElementById("setAzurePA");
     const azureStyle = document.getElementById("setAzureStyle");
     const azureHQ = document.getElementById("setAzureHQ");
+    /* 🎙 在线评测引擎（与上方「朗读人声」是两件事）：azure / xfyun / offline */
+    const paEngineSel = document.getElementById("setPaEngine");
+    const xfyunFields = document.getElementById("setXfyunFields");
+    const xfyunAppId = document.getElementById("setXfyunAppId");
+    const xfyunApiKey = document.getElementById("setXfyunApiKey");
+    const xfyunApiSecret = document.getElementById("setXfyunApiSecret");
+    function syncXfyunField() {
+      if (!xfyunFields) return;
+      xfyunFields.hidden = (paEngineSel && paEngineSel.value) !== "xfyun";
+    }
     /* 🌐 全英模式：显示偏好，与「听力口音」同一节奏——弹窗里只暂存，点「保存」才落库。
        它是 js/immerse.js 的偏好（键 fte-immerse），不写进 progress，也不影响任何学习数据。 */
     const setImmerse = document.getElementById("setImmerse");
@@ -5482,6 +5456,16 @@
       if (azurePA) azurePA.checked = progress.azurePA !== false;
       if (azureStyle) azureStyle.checked = progress.azureStyle !== false;
       if (azureHQ) azureHQ.checked = !!progress.azureHQ;
+      /* 评测引擎：旧记录没有 paEngine 字段时，沿用旧语义（azurePA=false 即"不用在线评测"），
+         默认落到 azure，保证老用户升级后行为不变 */
+      if (paEngineSel) {
+        paEngineSel.value = progress.paEngine
+          || (progress.azurePA === false ? "offline" : "azure");
+      }
+      if (xfyunAppId) xfyunAppId.value = progress.xfyunAppId || "";
+      if (xfyunApiKey) xfyunApiKey.value = progress.xfyunApiKey || "";
+      if (xfyunApiSecret) xfyunApiSecret.value = progress.xfyunApiSecret || "";
+      syncXfyunField();
       if (setImmerse) setImmerse.checked = !!(window.Immerse && window.Immerse.on());
       voiceSel.value = progress.voice || "";
       rateRange.value = progress.rate || 1;
@@ -5503,6 +5487,11 @@
         progress.azurePA = azurePA ? azurePA.checked : true;
         progress.azureStyle = azureStyle ? azureStyle.checked : true;
         progress.azureHQ = azureHQ ? !!azureHQ.checked : false;
+        /* 评测引擎与讯飞凭据：与 Azure 凭据同等待遇（只在本浏览器 localStorage，不上报） */
+        progress.paEngine = (paEngineSel && paEngineSel.value) || "azure";
+        progress.xfyunAppId = xfyunAppId ? xfyunAppId.value.trim() : "";
+        progress.xfyunApiKey = xfyunApiKey ? xfyunApiKey.value.trim() : "";
+        progress.xfyunApiSecret = xfyunApiSecret ? xfyunApiSecret.value.trim() : "";
         progress.voice = voiceSel.value;
         progress.accent = pendingAccent;
         progress.rate = parseFloat(rateRange.value) || 1;
@@ -5519,8 +5508,10 @@
       const label = progress.engine === "azure" ? "（Azure 神经人声）" : progress.engine === "google" ? "（Google，不稳定）" : "";
       if (progress.engine === "azure" && (!progress.azureKey || !progress.azureRegion)) {
         toast("⚠️ 请填写 Azure 区域的 Key 与 Region，否则会用浏览器语音");
+      } else if (progress.paEngine === "xfyun" && (!progress.xfyunAppId || !progress.xfyunApiKey || !progress.xfyunApiSecret)) {
+        toast("⚠️ 评测引擎选了讯飞，但 APPID / APIKey / APISecret 没填全——跟读诊断会退回离线判定");
       } else {
-        toast("✅ 设置已保存" + label);
+        toast("✅ 设置已保存" + label + (progress.paEngine === "xfyun" ? "（评测：讯飞 ISE）" : progress.paEngine === "offline" ? "（评测：仅离线）" : ""));
       }
     }
 
@@ -5603,15 +5594,66 @@
         if (res) { res.style.color = "var(--bad)"; res.textContent = "⚠️ " + (err && err.message ? err.message : "失败"); }
       });
     }
+    /* 🎙 讯飞 ISE 自检：只用一段 1 秒合成音走完「签名 → WebSocket → 分帧 → XML 解析」整条链，
+       目的不是测分，是把鉴权/开通/网络问题在设置页当场暴露。合成音被判"无效"也算链路通过。 */
+    function testXfyun() {
+      const res = document.getElementById("xfyunTestResult");
+      const say = function (s, ok) {
+        if (!res) return;
+        res.style.color = ok ? "var(--ok)" : "var(--bad)";
+        res.textContent = s;
+      };
+      const cfg = {
+        appId: xfyunAppId ? xfyunAppId.value.trim() : "",
+        apiKey: xfyunApiKey ? xfyunApiKey.value.trim() : "",
+        apiSecret: xfyunApiSecret ? xfyunApiSecret.value.trim() : ""
+      };
+      if (!cfg.appId || !cfg.apiKey || !cfg.apiSecret) {
+        say("❌ APPID / APIKey / APISecret 三项都要填", false);
+        toast("⚠️ 讯飞三项凭据没填全");
+        return;
+      }
+      if (!window.ISE || !window.ISE.assess) {
+        say("❌ 讯飞评测模块没加载（js/eval4.js 末尾的 window.ISE 段缺失）", false);
+        toast("⚠️ 评测模块未加载");
+        return;
+      }
+      say("⏳ 正在连接 ise-api.xfyun.cn…", true);
+      toast("🧪 正在测试讯飞评测…");
+      /* 1 秒 220Hz 正弦 + 渐入渐出，避免首尾爆音被判成噪音 */
+      const pcm = new Float32Array(16000);
+      for (let i = 0; i < pcm.length; i++) {
+        pcm[i] = 0.18 * Math.sin(2 * Math.PI * 220 * i / 16000) * (0.5 - 0.5 * Math.cos(2 * Math.PI * i / 8000));
+      }
+      window.ISE.assess({
+        appId: cfg.appId, apiKey: cfg.apiKey, apiSecret: cfg.apiSecret,
+        text: "This is a test.", pcm: pcm, sr: 16000, allowReject: true
+      }).then(function (r) {
+        if (r && r.rejected) {
+          say("✅ 鉴权与网络正常（合成音被判无效是预期结果，用真人录音才会出分）", true);
+          toast("✅ 讯飞连通正常");
+          return;
+        }
+        const sc = (r && typeof r.score === "number") ? Math.round(r.score) : null;
+        say("✅ 讯飞评测返回正常" + (sc == null ? "" : "（合成音百分制 " + sc + "，无参考意义）"), true);
+        toast("✅ 讯飞连通正常");
+      }).catch(function (err) {
+        const msg = (err && err.message) ? err.message : String(err);
+        say("❌ " + msg, false);
+        toast("❌ 讯飞自检失败：" + msg);
+      });
+    }
     modal.addEventListener("click", function (e) {
       const t = e.target;
       if (t === modal) { close(); restoreFocus(); return; }
       if (t.closest('[data-action="settings-close"]')) { close(); restoreFocus(); }
       else if (t.closest('[data-action="settings-save"]')) save();
       else if (t.closest('[data-action="settings-test-azure"]')) testAzure();
+      else if (t.closest('[data-action="settings-test-xfyun"]')) testXfyun();
       else if (t.closest('[data-action="settings-test-native"]')) testNative();
       else if (t.closest('[data-action="settings-feedback"]')) exportFeedback();
     });
+    if (paEngineSel) paEngineSel.addEventListener("change", syncXfyunField);
     azureKey.addEventListener("input", paintEngineQuality);
     azureRegion.addEventListener("input", paintEngineQuality);
   }
@@ -5701,20 +5743,14 @@
     window.MistakesPage.init({ State: State, esc: esc, toast: toast, renderRoute: renderRoute, app: app });
   }
 
-  /* ---------------- 运行环境感知（P0-13）：微信内置浏览器 / 在线-离线 ----------------
-     为什么加：全仓原先 `MicroMessenger` / `navigator.userAgent` **0 命中**、`online`/`offline`
-     监听 **0 处**——目标用户最可能的打开方式是「手机微信里点同事发的链接」，其次是地铁/车间
-     的碎片时间；这两处失效时都表现为「点了没反应」，用户唯一的解释是「网站坏了」。
-     口径（**不新增导航项、不新增路由**，也不另造说法）：
-       · 微信横幅逐句复用 index.html:273-281「📱 在微信里打开」那一段；
-       · 离线横幅复用 js/sop.js:1157-1163「当前离线…联网后再试」的既有说法与判断（navigator.onLine）；
-       · 两条都插在 #siteHeader 之后（与 showOnboarding 的 .ob-bar 同一位置策略），
-         因此**每个路由都能看到**，而不是只在「今日」页。
-     关闭状态的存储：js/storage-keys.js **不在本批写入范围**，故不新增未登记键，沿用已登记的
-     "fte-onboarded"（kind:pref，语义「顶部提示横幅已处理」）。为避免两条横幅互相压制，
-     值改为逗号分隔的标记集合：`ob` = 导流横幅已处理、`wx` = 微信提示已关；旧版本写的 "1"
-     读作 `ob`（向后兼容，零行为变化）。若评审要求独立键，请登记 `fte-env-hint`（本批
-     未新增任何未登记键：上面这个键名只是提案，代码里没有用它读写）。 */
+  /* 运行环境感知（P0-13）：微信内置浏览器横幅 + 在线/离线横幅。
+     为什么加：全仓原对 `MicroMessenger` 与 online/offline 监听 0 命中，而目标用户最常从
+     「手机微信里点同事发的链接」进入；两处失效都表现为「点了没反应」，用户只会认为网站坏了。
+     口径：不新增导航/路由，微信横幅复用 index.html「📱 在微信里打开」说法、离线横幅复用
+     js/sop.js「当前离线…联网后再试」的判断（navigator.onLine），两条都插在 #siteHeader 之后，
+     因此每个路由都看得到。关闭状态沿用已登记键 "fte-onboarded"（kind:pref），值改为逗号标记集
+     `ob`=导流横幅已处理、`wx`=微信提示已关，旧值 "1" 读作 `ob`（向后兼容）。本批未写入任何
+     未登记键（评审若要独立键，应登记 `fte-env-hint`）。 */
   const BANNER_KEY = "fte-onboarded";
   function bannerSeen(kind) {
     let raw = "";
@@ -5823,13 +5859,11 @@
      放在 renderRoute() 之后：渲染自身抛错时不该被判定为启动成功。 */
   window.FTE_BOOTED = true;
 
-  /* ---------------- 首次上手导流：非阻塞横幅（替代原全屏 3 步引导） ----------------
-     科学依据（first-run / HCI 最佳实践）：首次进入的引导应【不阻塞内容】、可随时关闭、
-     低负担，且只推向真正的价值点；全屏强制答题会挡掉首页核心价值（progressive disclosure）。
-     P12（外部反馈「找不到重点和如何开始」）：横幅原来并排给 2 个起点（测起点 / 从第 1 单元开始），
-     加上今日页自己的第 1 步，首访首屏出现 3 个并列「开始」。现在收敛为**一个主行动**
-     （就是今天清单的第 1 步），「测起点」降为横幅内的文字链（30 秒，可选），关闭仍在。
-     点主行动 / 文字链 / ✕ 均写入 fte-onboarded，此后永不再显示。 */
+  /* 首次上手导流：非阻塞横幅（替代原全屏 3 步引导）。依据 first-run / HCI 实践：首访引导应
+     不阻塞内容、可随时关闭、只推向真正的价值点（progressive disclosure）。P12 外部反馈
+     「找不到重点和如何开始」：原并排 2 个起点 + 今日页第 1 步 = 首屏 3 个并列「开始」，
+     现收敛为一个主行动（今日清单第 1 步），「测起点」降为横幅内文字链（30 秒、可选）。
+     点主行动 / 文字链 / ✕ 均写 fte-onboarded，此后不再显示。 */
   function showOnboarding() {
     /* localStorage 不可用（隐私模式 / 配额满 / 被策略禁用）时不许把启动流程带崩：
        读不到 ⇒ 当作「没看过导流」，横幅照常出现（只是每次都会出现）；

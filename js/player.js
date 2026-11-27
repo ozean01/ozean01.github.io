@@ -774,6 +774,13 @@
   /* 本次录音的峰值电平（0..1）。UI 用它区分"没说话 / 声音太小 / 正常"。 */
   Player.lastMicPeak = function () { return lastPeak; };
 
+   /* 拾取口径（评测链的关键，写在最前面）：getUserMedia 拿到的麦克风流是设备原生采样率
+      （典型 44.1k/48k/96k，iOS 可能 44.1k），MediaRecorder 默认 webm/opus 按设备率封装。
+      decodeMonoPcm 返回的 {pcm, sr, duration} 里 **sr 是如实透传的**——
+      44.1k 的录音就返回 44100、48k 就返回 48000、16k 就返回 16000，**绝不假装是 16k**。
+      下游 wordCheck / 讯飞 ISE 的 PCM 分帧会各自按 sr 重采样到 16k，所以评测链不要求
+      麦克风必须 16k；但「sr 如实透传」是诚实底线——把 44.1k 的 PCM 标成 16k 会让
+      1280B/帧 的分帧口径漂移（3.2× 时标错），评测结果会静默失真。 */
   Player.startRecording = function (opts) {
     const o = opts || {};
     return new Promise(function (resolve, reject) {

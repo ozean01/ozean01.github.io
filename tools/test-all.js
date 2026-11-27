@@ -28,6 +28,7 @@ const JOBS = [
   { cmd: "node", args: ["tools/test-score.js"],   gate: true,  label: "跟读评分全站唯一实现（算法等价 / 无重复实现）" },
   { cmd: "node", args: ["tools/test-acoustic.js"],gate: true,  label: "声学反馈 P0-1：F0 检出/八度防护/停顿边界/诚实边界/接线" },
  { cmd: "node", args: ["tools/test-shadow-diag.js"], gate: true, label: "跟读逐词诊断 P0-2/P0-3：单词判定方向/句子风险与语调/Azure 音素级点名/一份录音复用/不给假分" },
+ { cmd: "node", args: ["tools/test-ise.js"], gate: true, label: "讯飞 ISE 第二评测引擎：XML 解析口径（音素分取 syll_score 而非 gwpp）/ dp_message 判错 / 无效录音 / 签名不外泄 Secret / 已并入 eval4" },
   { cmd: "node", args: ["tools/test-batch-b.js"],  gate: true,  label: "批次 B：可用性测试脚本 + 无后端反馈通道" },
   { cmd: "node", args: ["tools/test-budget.js"],  gate: true,  label: "性能预算：子资源数/JS gzip 总量/最大单文件（棘轮上限）+ CLS 骨架载体" },
   { cmd: "node", args: ["tools/test-p034.js"],    gate: true,  label: "P0-3/P0-4：AI 对练会话持久化 + 自由表达录音留档回听" },

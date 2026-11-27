@@ -1,20 +1,16 @@
-/* ============ 四维口语实战（软包装外贸 · 双评测链路） ============
-   设计要点：把「四维评分」里的每一个维度交给【能可靠测量它的那一步】去判，
-   并且每个维度都展示判定依据，避免用一个黑盒总分糊弄用户。
-   - 维度1 跟读词形命中（40%）：用户先跟读一句标准参考句，用浏览器 ASR 转写后
-     与参考句逐词对齐，专抽其中的行业术语词算**词形命中率**。
-     P1-A（S04 V4）：这不是发音的声学评分——ASR 转写受口音/噪音/词表/数字格式影响，
-     它测的量是「参考句里的术语单元在转写文本里被对上的比例」。展示名已按实际口径改，
-     不再以「发音」的名义呈现。
-   - 维度2 词形完整度（30%，旧展示名「语调流利度」）：来自**同一句跟读的同一份逐词对齐**的
-     漏读/多读/近似占比。P1-A（S04 V1）：它与维度1 同源，没有时长/音高/停顿输入，
-     因此不构成独立的「流利度」测量；本批**不改权重（40/30/20/10 原样保留）**，
-     只把名字与说明改成实际测的东西。
-   - 维度3 商务应答准确性（20%）：AI（LLM）扮演海外客户抛出一个追问，用户自由开口作答；
-     LLM 只依据【用户实际说的文本】判断应答是否命中痛点、是否专业、是否答非所问 —— 内容由 LLM 判。
-   - 维度4 表达逻辑性（10%）：同一段自由作答，LLM 判断条理是否清晰、有没有起承转合 —— LLM 判。
-   复用现有配置：ASR 用浏览器（同 app.js 跟读评测）；LLM 复用「AI 陪练」已保存的
-   fte-tutor-cfg（Base URL / 模型 / API Key，仅存本地）。未配 Key 时前两维仍可出分。 */
+/* 四维口语实战（软包装外贸 · 双评测链路）。设计要点：每个维度交给「能可靠测它的那一步」判，
+   并展示判定依据，不用黑盒总分糊弄用户。
+   · 维度1 跟读词形命中（40%）：跟读标准参考句，ASR 转写后与参考句逐词对齐，专抽行业术语算
+     **词形命中率**。P1-A（S04 V4）：这不是发音的声学评分——ASR 受口音/噪音/词表/数字格式影响，
+     它测的是「参考句里术语单元被对上的比例」，展示名已按实际口径改、不再以「发音」名义呈现。
+   · 维度2 词形完整度（30%，旧展示名「语调流利度」）：与维度1 同源（同一份逐词对齐），只反映
+     漏读/多读/近似占比；无时长/音高/停顿输入，不构成独立的「流利度」。P1-A（S04 V1）不改权重
+     （40/30/20/10 原样），只把名字与说明改成实际测的东西。
+   · 维度3 商务应答准确性（20%）：LLM 扮海外客户抛追问、用户自由作答；LLM 只依据【实际说的文本】
+     判是否命中痛点/专业/答非所问（内容 LLM 判）。
+   · 维度4 表达逻辑性（10%）：同一段自由作答，LLM 判条理是否清晰、有没有起承转合。
+   复用现有配置：ASR 走浏览器（同 app.js 跟读）；LLM 复用「AI 陪练」的 fte-tutor-cfg（Base URL/
+   模型/Key，仅存本地）；未配 Key 时前两维仍可出分。 */
 
 (function () {
   "use strict";
@@ -199,12 +195,11 @@
   }
 
   /* ---------------- 跟读评分（发音 + 流利，ASR 判） ---------------- */
-  /* 把场景术语归一化成**可判定的术语单元**（P1-2）。旧实现有三个致命口径问题：
-       ① `terms.indexOf(w)` 拿归一化后的词去比未归一化的术语 → `MOQ`／`Food Contact` 永不命中；
-       ② 只按单个词匹配 → 多词术语（trial batch / peel strength / declaration of conformity）
-          全部沉默，等于 40% 权重里那些术语从未被计分；
-       ③ `near` 记满分 → 把「猜个大概」当成读对。
-     现在：先 norm，再把多词术语当作**连续词序列**在参考句中定位；只对参考句里真实出现的术语计分。 */
+  /* 把场景术语归一化成**可判定的术语单元**（P1-2）。旧实现三个致命口径问题：
+     ① `terms.indexOf(w)` 拿归一化后的词去比未归一化术语 → MOQ/Food Contact 永不命中；
+     ② 只按单词匹配 → 多词术语（trial batch / peel strength / declaration of conformity）全部
+        沉默，40% 权重里那些术语从未被计分；③ `near` 记满分 → 把「猜个大概」当成读对。
+     现在：先 norm，再把多词术语当作**连续词序列**在参考句中定位；只对真实出现的术语计分。 */
   function termUnits(refText, terms) {
     const refWords = U().norm(refText).split(" ").filter(Boolean);
     const out = [];
@@ -345,7 +340,9 @@
         <button class="play-btn" data-action="e4-speak-ref" title="播放标准句">🔊</button>
       </div>
       <div style="display:flex;gap:8px;align-items:center;margin-top:10px;flex-wrap:wrap">
-        ${hasAzurePA() ? '<button class="btn btn-ok btn-sm" data-action="e4-azure-pa" title="用发音设置里的 Azure Key，逐词逐音素打分，跨浏览器可用；对行业术语最准">🔎 Azure 音素级评测（官方·推荐）</button>' : ""}
+        ${paReady() ? (evalEngine() === "xfyun"
+          ? '<button class="btn btn-ok btn-sm" data-action="e4-azure-pa" title="用发音设置里的讯飞 ISE 凭据，逐词逐音素打分（国内直连，无需翻墙）">🔎 讯飞音素级评测（国内·推荐）</button>'
+          : '<button class="btn btn-ok btn-sm" data-action="e4-azure-pa" title="用发音设置里的 Azure Key，逐词逐音素打分，跨浏览器可用；对行业术语最准">🔎 Azure 音素级评测（官方·推荐）</button>') : ""}
         <button class="btn btn-soft btn-sm" data-action="e4-eval-ref" ${U().Player.recognitionSupported() ? "" : "disabled"} title="浏览器语音识别转文字后的逐词比对：识别≠发音，只测词形有没有被对上">🎯 跟读评测（ASR 转写·参考）</button>
         <details class="dx-menu">
           <summary class="btn btn-outline btn-sm dx-summary" style="list-style:none">🔬 音素诊断 <span class="dx-caret" aria-hidden="true">▾</span></summary>
@@ -357,21 +354,20 @@
         ${ev ? '<button class="btn btn-outline btn-sm" data-action="e4-clear-ref">重置</button>' : ""}
       </div>
       <div id="deepDxOut" class="sop-out" hidden></div>
-      ${hasAzurePA() ? '<p class="field-note" style="margin-top:6px">已配置 Azure，建议用「🔎 Azure 音素级评测」拿逐词逐音素官方分；下方「🎯 跟读评测」是浏览器识别转写的<b>参考分</b>（识别受口音与术语影响，仅供参考）。</p>' : ""}
+      ${paReady() ? (evalEngine() === "xfyun"
+        ? '<p class="field-note" style="margin-top:6px">已配置讯飞语音评测（ISE 流式版），建议用「🔎 讯飞音素级评测」拿逐词逐音素官方分；下方「🎯 跟读评测」是浏览器识别转写的<b>参考分</b>（识别受口音与术语影响，仅供参考）。</p>'
+        : '<p class="field-note" style="margin-top:6px">已配置 Azure，建议用「🔎 Azure 音素级评测」拿逐词逐音素官方分；下方「🎯 跟读评测」是浏览器识别转写的<b>参考分</b>（识别受口音与术语影响，仅供参考）。</p>') : ""}
       <div class="sentence-ipa" id="sentenceIpa" hidden></div>
       <div id="azurePAOut" class="sop-out az-pa" hidden></div>
       ${ev ? refEvalHtml(ev, scene) : '<p class="field-note" style="margin-top:8px">点击上方按钮，对着麦克风朗读整句（说完自动停止）。此为识别比对分，仅作练习参考；逐词命中越高，读得越准。</p>'}
     </div>`;
   }
 
-  /* ---------- 全句音标：phonemizer.js（eSpeak NG wasm，英文句 → 连续 IPA） ----------
-     只认**随站发布的本地 vendor**（js/vendor/phonemizer.js 已被 git 跟踪，实测是含顶层
-     `export{… phonemize}` 的真 ESM，动态 import() 可用）。
-     P0-04：原先这里还并行 import 了一个 CDN 兜底（jsDelivr 上的 `@xenova/phonemizer`）——
-     该包在 jsDelivr 上根本不存在，实测 HTTP 404（"Failed to fetch version info for
-     @xenova/phonemizer"，见 _fte-review-2/S07 与本批 P0\probe\B-cdn-head.mjs），
-     从上线起就不可能成功，却每次都要白发一个 404 请求。现直接删掉这条兜底：
-     本地 vendor 缺失时**明确降级**为「仅术语词音标」（fillSentenceIpa 的 catch 会静默保持隐藏）。 */
+  /* 全句音标：phonemizer.js（eSpeak NG wasm，英文句 → 连续 IPA）。只认随站发布的本地 vendor
+     （js/vendor/phonemizer.js 已被 git 跟踪，实测是含顶层 `export{…phonemize}` 的真 ESM，
+     动态 import() 可用）。P0-04 起删掉了 jsDelivr 上的 `@xenova/phonemizer` CDN 兜底——
+     该包实测 HTTP 404、从上线起就不可能成功，却每次白发一个请求；本地 vendor 缺失时明确
+     降级为「仅术语词音标」（fillSentenceIpa 的 catch 静默保持隐藏）。 */
   var VENDOR_PHON = new URL("js/vendor/phonemizer.js", location.href).href;
   var phonemizerMod = null;
   var phonLoading = null;
@@ -477,9 +473,13 @@
     const cls = noTerm ? "sc" : ev.term >= 80 ? "sc" : ev.term >= 50 ? "sm" : "sb";
     const cls2 = ev.fluency >= 80 ? "sc" : ev.fluency >= 50 ? "sm" : "sb";
     const termSet = termWordSet(scene.ref, scene.terms);
-    const azNote = hasAzurePA()
-      ? "要发音的声学评分，请用上方「🔎 Azure 音素级评测」（逐词逐音素，另一套量表，不与本格平均）。"
-      : "要发音的声学评分，可在发音设置里配置 Azure Key 后改走「🔎 Azure 音素级评测」（另一套量表，不与本格平均）。";
+    const _engN = evalEngine();
+    const _paOk = paReady();
+    const azNote = _paOk
+      ? "要发音的声学评分，请用上方「🔎 " + (_engN === "xfyun" ? "讯飞音素级评测" : "Azure 音素级评测") + "」（逐词逐音素，另一套量表，不与本格平均）。"
+      : (_engN === "xfyun"
+        ? "要发音的声学评分，可在发音设置里填好讯飞 APPID / APIKey / APISecret 后改走「🔎 讯飞音素级评测」（另一套量表，不与本格平均）。"
+        : "要发音的声学评分，可在发音设置里配置 Azure Key 后改走「🔎 Azure 音素级评测」（另一套量表，不与本格平均）。");
     const targetHtml = ev.matched.map(function (m) {
       const isTerm = !!termSet[m.w];
       if (m.errType === "ok") return '<span class="wm ' + (isTerm ? "term" : "ok") + '">' + esc(m.w) + "</span>";
@@ -679,15 +679,11 @@
     }).catch(function (err) { done(""); toast(U().Player.recErrorText ? U().Player.recErrorText(err) : "麦克风不可用"); });
   }
 
-  /* ---------- Azure 音素级发音评测（复用发音设置里的 Azure Key/Region） ----------
-     P0-04：原先先试 `js/vendor/microsoft.cognitiveservices.speech.sdk.bundle-min.js`——
-     这个文件**从未随站发布**（js/vendor 里只有 phonemizer.js / README.md，
-     `git ls-files js/vendor` 也不跟踪它），于是每次点击都先白吃一个 404 再去 CDN。
-     该 SDK 是**经典 IIFE/UMD 产物**（实测 550,893 B，挂 window.SpeechSDK，无顶层 export），
-     所以这里**继续用 loadScript 是正确做法**——不能一律改成 import()；
-     版本号固定，避免上游破坏性变更直接打穿。
-     至于"往 vendor 放一份以便离线"：Azure 音素评测本身必须联网调 Azure 服务，
-     本地存 SDK 并不能离线，所以不再保留这条永远 404 的"本地优先"分支。 */
+  /* Azure 音素级发音评测（复用发音设置里的 Azure Key/Region）。P0-04 起删掉了本地 vendor 分支：
+     该 SDK 文件从未随站发布（js/vendor 里只有 phonemizer.js 与 README.md），旧实现每次先白吃
+     一个 404 再去 CDN。SDK 是经典 IIFE/UMD 产物（实测 550,893 B，挂 window.SpeechSDK、无顶层
+     export），故继续用 loadScript（不能一律 import()）；版本号固定避免上游破坏性变更。
+     Azure 评测本身必须联网调 Azure 服务，本地存 SDK 也离线不了。 */
   const SDK_CDN = "https://cdn.jsdelivr.net/npm/microsoft-cognitiveservices-speech-sdk@1.52.0/distrib/browser/microsoft.cognitiveservices.speech.sdk.bundle-min.js";
   let azureSDK = null;   // 已加载的全局 SpeechSDK 引用
   let azureSDKLoading = null;
@@ -723,6 +719,42 @@
   function hasAzurePA() {
     const p = U().getProgress();
     return !!(p && p.azureKey && p.azureRegion && p.azurePA !== false);
+  }
+
+  /* ---------------- 评测引擎选择（Azure / 讯飞 ISE / 关闭） ----------------
+     老配置里没有 evalEngine 字段 → 仍按 azure 走，行为与升级前完全一致。
+     只在用户显式选了 xfyun 时才切到讯飞，避免"配了 Key 就自动改道"。 */
+  function evalEngine() {
+    const p = getProgress();
+    const e = p && p.paEngine;
+    if (e === "xfyun") return "xfyun";
+    if (e === "offline") return "offline";
+    return "azure";
+  }
+  function engineLabel(eng) { return eng === "xfyun" ? "讯飞 ISE" : eng === "azure" ? "Azure" : "离线"; }
+  /* 讯飞凭据是否齐全 + ISE 模块是否已加载（现与本文件同源，见文件末尾 window.ISE 段） */
+  function hasXfyun() {
+    const p = getProgress();
+    return !!(p && p.xfyunAppId && p.xfyunApiKey && p.xfyunApiSecret && window.ISE && window.ISE.assess);
+  }
+  /* 当前引擎是否具备在线评测条件（按钮显示、诊断分支都用它） */
+  function paReady() {
+    const eng = evalEngine();
+    return eng === "xfyun" ? hasXfyun() : eng === "azure" ? hasAzurePA() : false;
+  }
+  /* 讯飞 ISE：PCM（已录好的同一份录音）→ 与 Azure 同构的结果对象 */
+  function iseFromPcm(pcm, sr, text) {
+    const p = getProgress();
+    if (!window.ISE || !window.ISE.assess) return Promise.reject(new Error("讯飞评测模块没加载（本文件末尾的 window.ISE 段）"));
+    if (!p || !p.xfyunAppId || !p.xfyunApiKey || !p.xfyunApiSecret) {
+      return Promise.reject(new Error("还没填讯飞 APPID / APIKey / APISecret（见 ⚙ 设置）"));
+    }
+    return window.ISE.assess({
+      appId: String(p.xfyunAppId).trim(),
+      apiKey: String(p.xfyunApiKey).trim(),
+      apiSecret: String(p.xfyunApiSecret).trim(),
+      pcm: pcm, sr: sr, text: text
+    });
   }
 
   /* 把 Azure 返回的 JSON 解析成可读的分项 */
@@ -778,9 +810,74 @@
     });
   }
 
+  /* ---------- 讯飞 ISE：麦克风直录（点一次开始录音，再点一次结束并评测） ----------
+     讯飞 ISE 走裸 PCM 的 WebSocket 流，不能像 Azure SDK 那样"说完自动停"，
+     所以这里做两段式按钮：第一次点开始录，第二次点停止并上传；15 秒兜底自动停止。 */
+  let iseRecBusy = false;
+  let iseRecTimer = null;
+  const ISE_BTN_TEXT = "🔎 讯飞音素级评测（国内·推荐）";
+  function isePronounce(btn) {
+    const P = U().Player;
+    const scene = SCENES[state.sceneIdx];
+    const out = document.getElementById("azurePAOut");
+    const show = function (h) { if (out) { out.hidden = false; out.innerHTML = h; } };
+
+    if (!hasXfyun()) {
+      toast("还没配好讯飞：⚙ 设置 → 发音评测引擎选「讯飞 ISE」，再填 APPID / APIKey / APISecret");
+      return;
+    }
+
+    if (!iseRecBusy) {
+      if (!P || !P.canRecord || !P.canRecord()) { toast("这个浏览器不能录音（需要麦克风权限）"); return; }
+      iseRecBusy = true;
+      if (btn) btn.textContent = "⏹ 停止并评测";
+      show('<p class="field-note">🎙 正在录音：读完这一句后，再点一次「⏹ 停止并评测」（15 秒后自动停止）…</p>');
+      toast("🎙 开始录音，读完再点同一个按钮");
+      P.startRecording({}).then(function () {
+        if (iseRecTimer) clearTimeout(iseRecTimer);
+        iseRecTimer = setTimeout(function () { if (iseRecBusy) isePronounce(btn); }, 15000);
+      }).catch(function (e) {
+        iseRecBusy = false;
+        if (btn) btn.textContent = ISE_BTN_TEXT;
+        show('<p class="sop-warn">录音启动失败：' + esc((e && e.message) || e) + "。请允许麦克风权限后重试。</p>");
+      });
+      return;
+    }
+
+    iseRecBusy = false;
+    if (iseRecTimer) { clearTimeout(iseRecTimer); iseRecTimer = null; }
+    if (btn) btn.textContent = ISE_BTN_TEXT;
+    show('<p class="field-note">⏳ 正在把录音发给讯飞做逐音素评测（需联网）…</p>');
+
+    P.stopRecording().then(function (url) {
+      return url ? P.decodeMonoPcm(url) : null;
+    }).then(function (d) {
+      if (!d || !d.pcm || !d.pcm.length) throw new Error("没有录到声音，请靠近麦克风重读");
+      return iseFromPcm(d.pcm, d.sr, scene.ref);
+    }).then(function (r) {
+      state.azurePA = { r: r, scene: scene, engine: "xfyun" };
+      if (out) {
+        out.hidden = false;
+        out.innerHTML = azResultHtml(r, "xfyun") +
+          '<div style="margin-top:10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap">' +
+          '<button class="btn btn-soft btn-sm" data-action="e4-save-azure">💾 保存到成绩历史</button>' +
+          '<span class="field-note" style="margin:0">保存为独立的讯飞评测记录，不覆盖 Azure 记录</span></div>';
+      }
+    }).catch(function (e) {
+      show('<p class="sop-warn">讯飞音素级评测这次没成功：' + esc((e && e.message) || e) +
+        "。检查 ⚙ 设置里的讯飞 APPID / APIKey / APISecret、本机系统时间与网络（需能访问 ise-api.xfyun.cn）后重试。</p>");
+    });
+  }
+
+  /* 同一个按钮，按当前引擎分流 */
+  function pronounceAny(btn) {
+    if (evalEngine() === "xfyun") { isePronounce(btn); return; }
+    azurePronounce();
+  }
+
   function renderAzurePA(out, r, scene) {
     if (!out) return;
-    state.azurePA = { r: r, scene: scene };
+    state.azurePA = { r: r, scene: scene, engine: "azure" };
     const errCls = function (t) { return t === "None" ? "ok" : t === "Omission" ? "miss" : "bad"; };
     const wordsHtml = r.words.map(function (w) {
       return '<span class="az-word ' + errCls(w.err) + '"><b>' + esc(w.word) + "</b><i>" + (w.acc == null ? "—" : Math.round(w.acc)) + (w.err && w.err !== "None" ? " · " + esc(w.err) : "") + "</i></span>";
@@ -803,26 +900,27 @@
      P1-A · 拆开构念碰撞（S04 V3）：
        旧实现 `saveAzure` 把 Azure 的 AccuracyScore（官方定义 = 音素与母语者的接近程度）
        写进 `acc`，而 `acc` 在其余记录里是 LLM 的「商务应答准确性」——同一列数字在不同
-       记录里是两种构念，还被 radar.js 平均进「表达·逻辑」轴。现在：
-         · 写 src:"azure" + azPron/azAcc/azFlu/azComp（+ dimSrc 逐维来源）
-         · term/flu/acc/log 一律为 null：Azure 记录**不参与**四维合成，
-           也不进入任何以 ASR / LLM 为仪器的雷达轴；
-         · total 也留空（Azure 三格不是四维加权分，别拿它冒充综合分）。
+       记录两种构念会被 radar.js 平均进「表达·逻辑」轴。现在：
+         · 写 src:"azure"/"xfyun" + azPron/azAcc/azFlu/azComp（+ dimSrc 逐维来源）
+         · term/flu/acc/log 一律 null：在线记录**不参与**四维合成、不进任何以 ASR/LLM
+           为仪器的雷达轴；total 也留空（在线三格不是四维加权分，别拿它冒充综合分）。
        历史无来源标记的记录由 radar.js 按「未知来源」排除，不与这里的新分平均。 */
   function saveAzure() {
     const az = state.azurePA;
-    if (!az) { toast("还没有 Azure 评测结果，先点「🔎 Azure 音素级评测」"); return; }
+    const eng = (az && az.engine === "xfyun") ? "xfyun" : "azure";
+    const label = eng === "xfyun" ? "讯飞 ISE" : "Azure";
+    if (!az) { toast("还没有在线评测结果，先点「🔎 " + label + " 音素级评测」"); return; }
     const azPron = numOrNull(az.r.score), azAcc = numOrNull(az.r.acc), azFlu = numOrNull(az.r.flu), azComp = numOrNull(az.r.comp);
-    if (azPron == null && azAcc == null && azFlu == null) { toast("Azure 未返回可用分数，本次不保存（不写 0 分占位）"); return; }
+    if (azPron == null && azAcc == null && azFlu == null) { toast(label + " 未返回可用分数，本次不保存（不写 0 分占位）"); return; }
     saveScore({
-      icon: az.scene.icon, title: az.scene.title + "（Azure）",
-      src: "azure",
+      icon: az.scene.icon, title: az.scene.title + "（" + label + "）",
+      src: eng,
       azPron: azPron, azAcc: azAcc, azFlu: azFlu, azComp: azComp,
-      dimSrc: { azPron: "azure", azAcc: "azure", azFlu: "azure", azComp: "azure" },
+      dimSrc: { azPron: eng, azAcc: eng, azFlu: eng, azComp: eng },
       term: null, flu: null, acc: null, log: null,
       total: null, time: Date.now()
     });
-    toast("💾 已保存 Azure 音素级评分（与四维分分列，不平均；见「口语测评」页）");
+    toast("💾 已保存 " + label + " 音素级评分（与四维分分列，不平均；见「口语测评」页）");
     render();
   }
   /* 数字或 null：Azure 缺项绝不写 0（0 会被当成一次真实测量） */
@@ -905,10 +1003,9 @@
      Node 直连实测 897,938 B，见 _fte-review-2/S07 与本批 P0\probe\B-cdn-head.mjs）。
      把它当普通 <script> 加载会发生什么：浏览器按脚本解析 → 遇到第一个 `export` 抛
      `Uncaught SyntaxError: Unexpected token 'export'`；而 `s.onload` **照样触发**，
-     于是 loadScript 既不 reject 也不报错，只是静默地什么都没加载，
-     window.transformers 永远 undefined（白下载 ≈898 KB 后恒定失败）。
-     ESM 只有动态 import() 一条路（同文件上面的 phonemizer 就是正确范例）。
-     变量名带 transformers：让"用 import() 加载哪个 ESM 包"在调用点一眼可见。 */
+     （旧脚本标签路径会静默失败：window.transformers 永远 undefined、白下载 ≈898 KB 后恒定失败；
+     ESM 只有动态 import() 一条路，见上方 phonemizer 范例。变量名带 transformers，让「加载哪个
+     ESM 包」在调用点一眼可见。） */
   var TRANSFORMERS_URL = "https://cdn.jsdelivr.net/npm/@xenova/transformers@2.17.2/dist/transformers.min.js";
   var CTC_SIZE = "约 100–360MB（视模型量化）";
   var ctAsr = null, ctPromise = null;
@@ -1119,7 +1216,7 @@
       case "e4-eval-ref": evalRef(); break;
       case "e4-deep-dx": closeDxMenu(el); deepDiagnose(); break;
       case "e4-deep-dx-offline": closeDxMenu(el); deepDiagnoseOffline(); break;
-      case "e4-azure-pa": azurePronounce(); break;
+      case "e4-azure-pa": pronounceAny(el); break;
       case "e4-save-azure": saveAzure(); break;
       case "e4-clear-ref": state.refEval = null; render(); break;
       case "e4-answer-mic": answerMic(); break;
@@ -1161,17 +1258,15 @@
     } catch (e) { /* ignore */ }
   });
 
-  /* ================= 🎯 跟读逐词诊断（P0-2/P0-3，2026-11-24） =================
-     来历（用户原话）：「输出一堆音高曲线/语速对我用处不大，需要的是告诉我哪个单词读的不对、
-     正确读法是什么，或者句子中哪个地方需要改进。」
-
-     设计：**一份录音，多路判定**——录音 blob 解码成 PCM 后同时喂给三条链路，
-     不再让用户「再读一遍」（原来的 scoreIt 会让用户为识别重读一次，这正是「没识别到语音」的常见原因）：
-       ① 声学统计（Acoustic.analyzePcm）：音高/停顿/语速 —— 降级到 <details> 里，不再当主输出；
-       ② 单词级判定（Acoustic.wordCheck）：音节数 / 重音位置 / 词尾擦音 / 长元音时长（离线，单词录音）；
-       ③ 音素级判定（Azure PronunciationAssessment，PhonemeLevel）：**逐个音素**的得分与
-          ErrorType，能说「这个词第 3 个音素 /æ/ 读错了」，并给正确音标 + 口型要点。
-          未配 Azure Key 时不假装有音素分，改给「句子风险清单 + 语调方向」并说明如何开启。
+  /* 跟读逐词诊断（P0-2/P0-3，2026-11-24）。用户原话：「音高曲线/语速对我用处不大，要的是
+     告诉我哪个单词读得不对、正确读法是什么、句子中哪个地方需要改进」。
+     设计：一份录音、多路判定——录音 blob 解码成 PCM 后同时喂三条链路，不再让用户「再读一遍」
+     （旧 scoreIt 会让用户为识别重读一次，正是「没识别到语音」的常见原因）：
+       ① 声学统计（Acoustic.analyzePcm）：音高/停顿/语速，降级进 <details>、不再当主输出；
+       ② 单词级判定（Acoustic.wordCheck）：音节数/重音位置/词尾擦音/长元音时长（离线，单词录音）；
+       ③ 音素级判定（Azure PronunciationAssessment·PhonemeLevel）：逐音素得分与 ErrorType，
+          能说「第 3 个音素 /æ/ 读错」，并给正确音标 + 口型要点；未配 Key 时不假装有音素分，
+          改给「句子风险清单 + 语调方向」并说明如何开启。
      诚实边界：③ 是 Azure 官方模型分；② 是声学参考判定（措辞「可能」）；绝不给没有标尺的百分制。 */
 
   /* Azure 返回里 Words[] 的 PronunciationAssessment 只有词级分；
@@ -1268,9 +1363,11 @@
   }
 
   /* 渲染：音素级结果（Azure）——用户要的「哪个词、哪个音、正确读法」 */
-  function azResultHtml(r) {
+  function azResultHtml(r, engine) {
+    const eng = engine === "xfyun" ? "xfyun" : "azure";
+    const label = eng === "xfyun" ? "讯飞 ISE" : "Azure";
     if (!r || !r.words || !r.words.length) {
-      return '<div class="sop-warn">Azure 没有返回逐词明细（话太短或没被识别）。请再读一次，或改用离线判定。</div>';
+      return '<div class="sop-warn">' + label + ' 没有返回逐词明细（话太短或没被识别）。请再读一次，或改用离线判定。</div>';
     }
     const rows = r.words.map(function (w) {
       const bad = (w.err && w.err !== "None") || (w.acc != null && w.acc < 70);
@@ -1305,7 +1402,12 @@
       '<span><em>完整度</em><b>' + Math.round(r.comp || 0) + "</b></span>" +
       "</div>" +
       '<div class="az-rows">' + rows + "</div>" +
-      '<p class="field-note">口径：逐词/逐音素分来自 <b>Azure 官方的发音评测模型</b>（红色 = 读错，绿色 = 读对；数字是该音素得分）。' +
+      '<p class="field-note">' +
+      (eng === "xfyun"
+        ? "口径：逐词/整句分来自 <b>讯飞语音评测 ISE 流式版</b>（原始 5 分制，已 ×20 换成百分制）；" +
+          "音素旁的数字取该音素所在<b>音节（syll）的官方分</b>（同一音节内的音素共享这一分），" +
+          "没有音节分时才退回音素置信度（gwpp）换算的 0~100 参考值。音素符号已从讯飞的 ARPAbet 转写成本站统一的 IPA。"
+        : "口径：逐词/逐音素分来自 <b>Azure 官方的发音评测模型</b>（红色 = 读错，绿色 = 读对；数字是该音素得分）。") +
       "它与你录音的声学统计、跟读词形命中分是<b>三套不同量表</b>，不换算、不平均。</p>";
   }
 
@@ -1319,7 +1421,7 @@
       if (!fs.length) {
         parts.push('<div class="sop-ok">音节数（' + wc.expected.syllables + '）与重音位置（第 ' +
           (wc.expected.stress != null ? wc.expected.stress + 1 : "—") + ' 音节）都对上了；这几项没有发现问题。</div>' +
-          '<p class="field-note">只测了可测项：音节 / 重音 / 词尾擦音 / 长元音时长。「/θ/ 读成 /s/」这类音素级判定必须用 Azure。</p>');
+          '<p class="field-note">只测了可测项：音节 / 重音 / 词尾擦音 / 长元音时长。「/θ/ 读成 /s/」这类音素级判定必须用在线引擎（Azure 或讯飞 ISE）。</p>');
       } else {
         parts.push(fs.map(function (f) {
           return '<div class="sd-find ' + (f.sev === "warn" ? "warn" : "info") + '">' +
@@ -1344,7 +1446,7 @@
     }
     if (!parts.length) parts.push('<p class="field-note">这个词/句没有命中站内高危音清单，也没有可判定的离线项。</p>');
     parts.push('<div class="sd-next">想拿到「第几个音素读错」这种判定，有两条路：<br>' +
-      '① <b>⚙ 设置 → 发音 → 填 Azure Key/Region</b>（推荐：逐词逐音素官方分，本页会自动出结果）；<br>' +
+      '① <b>⚙ 设置 → 发音 → 选在线评测引擎</b>（Azure 填 Key/Region，或选「讯飞 ISE」填 APPID / APIKey / APISecret；两者都给官方逐词逐音素分）；<br>' +
       '② 去 <b>📡 口语测评</b> 页用「🔬 音素级深度诊断」（wav2vec2，需下载模型）。' +
       (view && view.asrSupported ? "<br>③ 下面的「🎯 语音识别」能给词形命中分（要再读一遍，识别≠发音）。" : "") +
       "</div>");
@@ -1401,22 +1503,29 @@
         const cv = document.getElementById("shadowPitchCv");
         if (cv && an && an.ok && window.Acoustic) window.Acoustic.drawPitchCurve(cv, an);
       };
-      const canAzure = hasAzurePA();
-      if (!canAzure || !d) {
+      /* 引擎分发：讯飞 ISE / Azure 走同一份录音，输出结构一致，渲染复用 azResultHtml */
+      const eng = evalEngine();
+      const canOnline = !d ? false : (eng === "xfyun" ? hasXfyun() : eng === "azure" ? hasAzurePA() : false);
+      if (!canOnline) {
         paint(offlineHtml(view, wc, tips, an));
         return { ok: true, engine: "offline", wc: wc, tips: tips, an: an };
       }
-      paint(offlineHtml(view, wc, tips, an) + '<div class="field-note">⏳ 正在用 Azure 做逐音素评测（同一份录音）…</div>');
-      return azureFromPcm(d.pcm, d.sr, text).then(function (az) {
-        paint(azResultHtml(az) +
+      const label = engineLabel(eng);
+      const hint = eng === "xfyun"
+        ? "检查 ⚙ 设置里的讯飞 APPID / APIKey / APISecret、本机时间与网络（需能访问 ise-api.xfyun.cn）后重试。"
+        : "检查 ⚙ 设置里的 Azure Key/Region 与网络后重试。";
+      paint(offlineHtml(view, wc, tips, an) + '<div class="field-note">⏳ 正在用 ' + label + ' 做逐音素评测（同一份录音）…</div>');
+      const run = eng === "xfyun" ? iseFromPcm(d.pcm, d.sr, text) : azureFromPcm(d.pcm, d.sr, text);
+      return run.then(function (az) {
+        paint(azResultHtml(az, eng) +
           ((wc || (tips && tips.risks.length))
             ? '<details class="sd-more"><summary>🔍 离线判定与风险词（参考）</summary>' + offlineHtml(view, wc, tips, an) + "</details>"
             : ""));
-        return { ok: true, engine: "azure", az: az, wc: wc, tips: tips, an: an };
+        return { ok: true, engine: eng, az: az, wc: wc, tips: tips, an: an };
       }).catch(function (e) {
         paint(offlineHtml(view, wc, tips, an) +
-          '<div class="sop-warn">Azure 音素级评测这次没成功：' + esc((e && e.message) || e) +
-          "。上面的离线判定仍然有效；检查 ⚙ 设置里的 Azure Key/Region 与网络后重试。</div>");
+          '<div class="sop-warn">' + label + ' 音素级评测这次没成功：' + esc((e && e.message) || e) +
+          "。上面的离线判定仍然有效；" + hint + "</div>");
         return { ok: true, engine: "offline", error: String((e && e.message) || e), wc: wc, tips: tips, an: an };
       });
     }).catch(function (e) {
@@ -1431,6 +1540,7 @@
     shadowAssess: shadowAssess,
     /* 供测试：解析 / 音素提示 / PCM 转换都是纯函数；_reset 把 Azure SDK 缓存清空以便桩件注入 */
     _diag: { parseAzFull: parseAzFull, tipForPhoneme: tipForPhoneme, pcm16k: pcm16k, azResultHtml: azResultHtml, offlineHtml: offlineHtml,
+      evalEngine: evalEngine, hasXfyun: hasXfyun, iseFromPcm: iseFromPcm,
       _reset: function () { azureSDK = null; azureSDKLoading = null; } },
     /* 供「AI 陪练」四维评分按钮调用：带上场景 tag 与用户本场应答，跳到对应场景并预填 */
     entryPoint: function (tag, answer) {
@@ -1465,5 +1575,367 @@
         else toast("已注册，但从当前场景开始（可点上方场景标签切换）");
       } catch (e) { toast("四维注册失败：" + (e && e.message || "")); }
     }
+  };
+})();
+
+/* 讯飞语音评测 ISE（原 js/ise.js 并入本文件）· 端点 wss://ise-api.xfyun.cn/v2/open-ise，
+   浏览器 Web Crypto 算 HMAC-SHA256 签 URL（Secret 只进签名、不进网络头，无后端、不走中转）；
+   16k/16bit 裸 PCM，1280B≈40ms/帧；首帧 business.cmd=ssb、英文文本前补 \uFEFF；
+   结果 data.data 是 base64 XML（非 JSON），status===2 结束；
+   层级 xml_result>read_sentence>rec_paper>read_chapter>sentence>word>syll>phone；
+   分数 5 分制×20 成百分制（与 Azure 口径对齐，两台引擎的分不混算）；
+   导出 window.ISE = { version, host, assess, signUrl, parseXml, toIpa, _t }；
+   凭据只由用户在 ⚙ 设置输入并存 localStorage，源码不留。 */
+(function () {
+  "use strict";
+
+  var HOST = "ise-api.xfyun.cn";
+  var PATH = "/v2/open-ise";
+  var CHUNK = 1280;                 /* 40ms @ 16k/16bit */
+  var FRAME_MS = 40;
+  var MAX_SAMPLES = 16000 * 60 * 5; /* 5 分钟上限，与接口限制一致 */
+
+  /* ARPAbet（讯飞 phone@content）→ IPA（本站音素提示表 HIGH_RISK 使用的符号） */
+  var ARPABET_TO_IPA = {
+    AA: "ɑ", AE: "æ", AH: "ʌ", AO: "ɔ", AW: "aʊ", AX: "ə", AXR: "ɝ",
+    AY: "aɪ", B: "b", CH: "tʃ", D: "d", DH: "ð", EH: "e", ER: "ɝ", EY: "eɪ",
+    F: "f", G: "ɡ", HH: "h", IH: "ɪ", IY: "iː", JH: "dʒ", K: "k", L: "l",
+    M: "m", N: "n", NG: "ŋ", OW: "oʊ", OY: "ɔɪ", P: "p", R: "r", S: "s",
+    SH: "ʃ", T: "t", TH: "θ", UH: "ʊ", UW: "u", V: "v", W: "w", Y: "j",
+    Z: "z", ZH: "ʒ"
+  };
+
+  /* 常见错误码 → 人话（鉴权类错误最容易踩，先讲清楚） */
+  var ERR_TEXT = {
+    "10105": "鉴权失败（10105）：APPID / APIKey / APISecret 不匹配，或本机系统时间与标准时间偏差超过 5 分钟",
+    "10106": "参数非法（10106）：检查 ent（en_vip）与账号开通的服务是否一致",
+    "10110": "无授权（10110）：该讯飞账号还没开通「语音评测（流式版）」服务",
+    "10161": "音频格式不对（10161）：必须是 16kHz / 16bit / 单声道裸 PCM",
+    "10163": "文本超长（10163）：单次评测文本请控制在 200 字以内",
+    "10165": "会话超时（10165）：单次评测音频不能超过 5 分钟",
+    "10202": "引擎错误（10202）：多为这段音频几乎静音，请靠近麦克风重读",
+    "10700": "服务内部错误（10700）：稍后重试"
+  };
+
+  function enc(str) { return new TextEncoder().encode(str); }
+
+  function b64FromBytes(u8) {
+    var s = "", step = 0x8000;
+    for (var i = 0; i < u8.length; i += step) {
+      s += String.fromCharCode.apply(null, u8.subarray(i, Math.min(u8.length, i + step)));
+    }
+    return btoa(s);
+  }
+
+  function b64FromUtf8(str) { return b64FromBytes(enc(str)); }
+
+  function utf8FromB64(b64) {
+    if (!b64) return "";
+    var bin = atob(b64);
+    var u8 = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+    return new TextDecoder("utf-8").decode(u8);
+  }
+
+  /* 线性插值重采样到 16k（优先用站点已有的 Acoustic.resample16k，失败再自己算） */
+  function resample16k(x, sr) {
+    if (!x || !x.length) return new Float32Array(0);
+    if (!sr || sr === 16000) return x;
+    try {
+      if (window.Acoustic && typeof window.Acoustic.resample16k === "function") {
+        /* Acoustic.resample16k 直接返回 Float32Array（不是 {pcm}），两种形态都兼容 */
+        var r = window.Acoustic.resample16k(x, sr);
+        var arr = (r && r.pcm) ? r.pcm : r;
+        if (arr && arr.length) return arr;
+      }
+    } catch (e) { /* 落到自算 */ }
+    var ratio = 16000 / sr;
+    var n = Math.max(1, Math.round(x.length * ratio));
+    var out = new Float32Array(n);
+    for (var i = 0; i < n; i++) {
+      var pos = i / ratio;
+      var i0 = Math.floor(pos);
+      var i1 = Math.min(x.length - 1, i0 + 1);
+      var f = pos - i0;
+      out[i] = x[i0] * (1 - f) + x[i1] * f;
+    }
+    return out;
+  }
+
+  function toInt16(pcm, sr) {
+    var x = resample16k(pcm, sr || 16000);
+    var out = new Int16Array(x.length);
+    for (var i = 0; i < x.length; i++) {
+      var v = x[i];
+      if (v > 1) v = 1; else if (v < -1) v = -1;
+      out[i] = v < 0 ? Math.round(v * 0x8000) : Math.round(v * 0x7fff);
+    }
+    return out;
+  }
+
+  /* ---------- 鉴权：HMAC-SHA256 签名 → wss URL ---------- */
+  function signUrl(apiKey, apiSecret) {
+    if (!(window.crypto && window.crypto.subtle && window.crypto.subtle.importKey)) {
+      return Promise.reject(new Error("当前页面不是安全上下文（需 https 或 localhost），浏览器禁止 Web Crypto 计算签名"));
+    }
+    var date = new Date().toUTCString();
+    var origin = "host: " + HOST + "\ndate: " + date + "\nGET " + PATH + " HTTP/1.1";
+    return window.crypto.subtle
+      .importKey("raw", enc(apiSecret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"])
+      .then(function (key) { return window.crypto.subtle.sign("HMAC", key, enc(origin)); })
+      .then(function (sig) {
+        var signature = b64FromBytes(new Uint8Array(sig));
+        var raw = 'api_key="' + apiKey + '", algorithm="hmac-sha256", ' +
+          'headers="host date request-line", signature="' + signature + '"';
+        var authorization = b64FromUtf8(raw);
+        return "wss://" + HOST + PATH +
+          "?authorization=" + encodeURIComponent(authorization) +
+          "&date=" + encodeURIComponent(date) +
+          "&host=" + encodeURIComponent(HOST);
+      });
+  }
+
+  /* ---------- 音素符号：ARPAbet → IPA ---------- */
+  function toIpa(sym) {
+    var s = String(sym == null ? "" : sym).trim();
+    if (!s) return "";
+    var key = s.toUpperCase().replace(/[0-9]/g, "");
+    if (ARPABET_TO_IPA[key]) return ARPABET_TO_IPA[key];
+    return s.toLowerCase().replace(/[0-9]/g, "");
+  }
+
+  /* ---------- 结果解析：XML → 与 Azure 同构的对象 ---------- */
+  function parseXml(xmlText, refText, allowReject) {
+    var doc;
+    try { doc = new DOMParser().parseFromString(String(xmlText || ""), "text/xml"); }
+    catch (e) { throw new Error("讯飞返回的 XML 无法解析"); }
+    if (!doc || doc.getElementsByTagName("parsererror").length) throw new Error("讯飞返回的 XML 无法解析");
+
+    var ch = doc.getElementsByTagName("read_chapter")[0];
+    if (!ch) throw new Error("讯飞返回里找不到 read_chapter（没有评测结果）");
+    if (String(ch.getAttribute("is_rejected")) === "true") {
+      var rt = ch.getAttribute("reject_type") || "?";
+      /* allowReject：设置页自检用。判无效本质上说明"鉴权/网络/协议都通了"，
+         此时不该抛错，而应把"链路正常"这个结论交回调用方。 */
+      if (allowReject) {
+        return {
+          engine: "xfyun", text: String(refText || ""), rejected: true, rejectType: rt,
+          score: null, acc: null, flu: null, comp: null, words: []
+        };
+      }
+      throw new Error("这次录音被判为无效（reject_type=" + rt +
+        "）：多半太短、太小声或全是噪音，请重读");
+    }
+
+    var fnum = function (el, k) {
+      if (!el) return null;
+      var v = parseFloat(el.getAttribute(k));
+      return isFinite(v) ? v : null;
+    };
+    /* 讯飞原始分是 5 分制，×20 换成百分制，和 Azure 的展示口径对齐 */
+    var pct = function (v) { return v == null ? null : Math.max(0, Math.min(100, v * 20)); };
+
+    var words = [];
+    var wnodes = doc.getElementsByTagName("word");
+    for (var i = 0; i < wnodes.length; i++) {
+      var w = wnodes[i];
+      var content = String(w.getAttribute("content") || "").trim();
+      if (!content) continue;
+
+      var dpw = parseInt(w.getAttribute("dp_message") || "0", 10);
+      var phonemes = [];
+      var sum = 0, cnt = 0;
+
+      /* 音素分只能来自 syll 的 syll_score×20（phone 节点只有 gwpp 识别置信度，log 概率 ≤0，
+         拿它当「发音准确度」就是造假）；gwpp 只作无 syll 层时的兜底。 */
+      var sylls = w.getElementsByTagName("syll");
+      for (var si = 0; si < sylls.length; si++) {
+        var sy = sylls[si];
+        var sScore = pct(fnum(sy, "syll_score"));
+        var sp = sy.getElementsByTagName("phone");
+        for (var pi = 0; pi < sp.length; pi++) {
+          var ph = sp[pi];
+          var sym = toIpa(ph.getAttribute("content"));
+          var dpp = parseInt(ph.getAttribute("dp_message") || "0", 10);
+          var acc = null;
+          if (dpp !== 0) {
+            acc = 0;                                   /* 漏读/增读/替换 → 直接判 0 */
+          } else if (sScore != null) {
+            acc = sScore;
+          } else {
+            var gw0 = parseFloat(ph.getAttribute("gwpp"));
+            acc = isFinite(gw0) ? Math.max(0, Math.min(100, Math.exp(gw0) * 100)) : null;
+          }
+          if (acc != null) { sum += acc; cnt++; }
+          phonemes.push({ sym: sym, acc: acc, dp: dpp });
+        }
+      }
+      /* 兜底：某些返回没有 syll 层，直接按 phone 平铺，分数退回 gwpp 置信度 */
+      if (!phonemes.length) {
+        var pnodes = w.getElementsByTagName("phone");
+        for (var j = 0; j < pnodes.length; j++) {
+          var pj = pnodes[j];
+          var dpj = parseInt(pj.getAttribute("dp_message") || "0", 10);
+          var gw = parseFloat(pj.getAttribute("gwpp"));
+          var accj = dpj !== 0 ? 0 : (isFinite(gw) ? Math.max(0, Math.min(100, Math.exp(gw) * 100)) : null);
+          if (accj != null) { sum += accj; cnt++; }
+          phonemes.push({ sym: toIpa(pj.getAttribute("content")), acc: accj, dp: dpj });
+        }
+      }
+
+      var accW = pct(fnum(w, "total_score"));
+      if (accW == null && cnt) accW = sum / cnt;
+      words.push({
+        word: content,
+        acc: accW,
+        err: dpw !== 0 ? "Mispronunciation" : "None",
+        phonemes: phonemes
+      });
+    }
+
+    if (!words.length) throw new Error("讯飞没有返回逐词明细（话太短或没被识别）");
+
+    var firstSent = doc.getElementsByTagName("sentence")[0] || null;
+    return {
+      engine: "xfyun",
+      text: String((firstSent && firstSent.getAttribute("content")) || refText || ""),
+      score: pct(fnum(ch, "total_score")),
+      acc: pct(fnum(ch, "accuracy_score")),
+      flu: pct(fnum(ch, "fluency_score")),
+      comp: pct(fnum(ch, "integrity_score")),
+      words: words
+    };
+  }
+
+  function errText(msg) {
+    var code = String((msg && msg.code) || "");
+    var base = ERR_TEXT[code] || ("讯飞返回错误 code=" + code + "：" + String((msg && msg.message) || ""));
+    return base;
+  }
+
+  /* ---------- 主流程：PCM(Float32, 任意采样率) + 参考句 → 评测结果 ---------- */
+  function assess(opt) {
+    var o = opt || {};
+    var appId = String(o.appId || "").trim();
+    var apiKey = String(o.apiKey || "").trim();
+    var apiSecret = String(o.apiSecret || "").trim();
+    var text = String(o.text || "").trim();
+
+    if (!appId || !apiKey || !apiSecret) return Promise.reject(new Error("讯飞凭据不全（APPID / APIKey / APISecret）"));
+    if (!text) return Promise.reject(new Error("缺少参考句文本"));
+    if (!window.WebSocket) return Promise.reject(new Error("浏览器不支持 WebSocket"));
+    if (!o.pcm || !o.pcm.length) return Promise.reject(new Error("没有录音数据"));
+
+    var pcm16 = toInt16(o.pcm, o.sr || 16000);
+    if (pcm16.length < 16000 * 0.3) return Promise.reject(new Error("录音太短（不足 0.3 秒），请重读"));
+    if (pcm16.length > MAX_SAMPLES) pcm16 = pcm16.subarray(0, MAX_SAMPLES);
+
+    var bytes = new Uint8Array(pcm16.buffer, pcm16.byteOffset, pcm16.byteLength);
+    var total = Math.max(1, Math.ceil(bytes.length / CHUNK));
+
+    return signUrl(apiKey, apiSecret).then(function (url) {
+      return new Promise(function (resolve, reject) {
+        var ws = null, settled = false, idx = 0, timer = null, guard = null, lastXml = "";
+
+        function finish(err, res) {
+          if (settled) return;
+          settled = true;
+          if (timer) clearTimeout(timer);
+          if (guard) clearTimeout(guard);
+          try { if (ws && ws.readyState <= 1) ws.close(); } catch (e) { /* ignore */ }
+          if (err) reject(err); else resolve(res);
+        }
+
+        function frame(i) {
+          var start = i * CHUNK;
+          var slice = bytes.subarray(start, Math.min(bytes.length, start + CHUNK));
+          return {
+            business: { cmd: "auw", aus: i === 0 ? 1 : 2, aue: "raw" },
+            data: { status: 1, data_type: 1, data: b64FromBytes(slice) }
+          };
+        }
+
+        function pump() {
+          if (settled) return;
+          if (idx < total) {
+            try { ws.send(JSON.stringify(frame(idx))); }
+            catch (e) { finish(e); return; }
+            idx++;
+            timer = setTimeout(pump, FRAME_MS);
+            return;
+          }
+          /* 末帧：aus=4 / status=2 / data 为空串 */
+          try {
+            ws.send(JSON.stringify({
+              business: { cmd: "auw", aus: 4, aue: "raw" },
+              data: { status: 2, data_type: 1, data: "" }
+            }));
+          } catch (e) { finish(e); }
+        }
+
+        try { ws = new WebSocket(url); }
+        catch (e) { finish(new Error("无法建立 WebSocket 连接：" + ((e && e.message) || e))); return; }
+
+        guard = setTimeout(function () {
+          finish(new Error("讯飞评测超时：连接后 40 秒仍未拿到结果（网络被拦截或音频过长）"));
+        }, 40000 + total * FRAME_MS);
+
+        ws.onopen = function () {
+          try {
+            ws.send(JSON.stringify({
+              common: { app_id: appId },
+              business: {
+                category: "read_sentence",
+                sub: "ise",
+                ent: "en_vip",
+                cmd: "ssb",
+                auf: "audio/L16;rate=16000",
+                aue: "raw",
+                tte: "utf-8",
+                text: "\uFEFF" + text      /* 英文必须带 BOM */
+              },
+              data: { status: 0 }
+            }));
+          } catch (e) { finish(e); return; }
+          pump();
+        };
+
+        ws.onmessage = function (ev) {
+          var msg;
+          try { msg = JSON.parse(ev.data); } catch (e) { return; }
+          if (msg.code !== 0) { finish(new Error(errText(msg))); return; }
+          var d = msg.data || {};
+          if (d.data) {
+            var xml = utf8FromB64(d.data);
+            if (xml && xml.indexOf("<") >= 0) lastXml = xml;
+          }
+          if (d.status === 2) {
+            if (!lastXml) { finish(new Error("讯飞没有返回评测结果（可能全程静音或文本为空）")); return; }
+            var r;
+            try { r = parseXml(lastXml, text, !!o.allowReject); }
+            catch (e) { finish(e); return; }
+            finish(null, r);
+          }
+        };
+
+        ws.onerror = function () {
+          finish(new Error("WebSocket 连接失败：网络不通、CSP 拦截或域名被墙（该接口需能访问 ise-api.xfyun.cn）"));
+        };
+
+        ws.onclose = function () {
+          if (!settled) finish(new Error("连接被关闭且没有返回结果（多为鉴权失败或音频被服务端拒收）"));
+        };
+      });
+    });
+  }
+
+  window.ISE = {
+    version: "1.0.0",
+    host: HOST,
+    assess: assess,
+    signUrl: signUrl,
+    parseXml: parseXml,
+    toIpa: toIpa,
+    _t: { arpabet: ARPABET_TO_IPA, resample16k: resample16k, toInt16: toInt16, errText: errText }
   };
 })();

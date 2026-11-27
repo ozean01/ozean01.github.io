@@ -40,8 +40,9 @@
   function dimSource(rec, key) {
     if (!rec) return null;
     if (rec.dimSrc && typeof rec.dimSrc === "object" && typeof rec.dimSrc[key] === "string") return rec.dimSrc[key];
-    /* 兜底：只认显式打了 src:"azure" 的记录；其余历史记录一律视为未知来源 */
-    if (rec.src === "azure" && (key === "azPron" || key === "azAcc" || key === "azFlu" || key === "azComp")) return "azure";
+    /* 兜底：只认显式打了 src 的在线评测记录（azure / xfyun）；其余历史记录一律视为未知来源。
+       az* 四格是「在线引擎的官方量表」，与站内四维不同仪器，故仍单列一轴，不参与四维合成。 */
+    if ((rec.src === "azure" || rec.src === "xfyun") && (key === "azPron" || key === "azAcc" || key === "azFlu" || key === "azComp")) return rec.src;
     return null;
   }
   const EVAL4_DIMS = ["term", "flu", "acc", "log"];
@@ -86,12 +87,19 @@
     let vocab = null;
     if (uniq != null && uniq > 0) vocab = Math.round(Math.min(100, Math.max(20, uniq * 2.2)));
 
-    /* Azure 三分数：**不进雷达轴**，独立成块。它是另一套量表（官方音素模型），
-       与站内 ASR 词形分、LLM 内容分不可换算、不可平均（S04 V3/V5）。 */
-    const azPron = avgBy(e, "azPron", "azure");
-    const azAcc = avgBy(e, "azAcc", "azure");
-    const azFlu = avgBy(e, "azFlu", "azure");
-    const azCount = e.filter(function (r) { return r && r.src === "azure"; }).length;
+    /* 在线引擎三分数：**不进雷达轴**，独立成块。它是另一套量表（官方音素模型），
+       与站内 ASR 词形分、LLM 内容分不可换算、不可平均（S04 V3/V5）。
+       引擎可切（Azure / 讯飞 ISE），两者同样是「官方量表」但**互不可比**，
+       所以这里只聚合**当前所选引擎**的记录，绝不把两台引擎的分混进一个 avg。 */
+    const azEng = (function () {
+      try { const p = U().getProgress ? U().getProgress() : {}; return (p && p.paEngine === "xfyun") ? "xfyun" : "azure"; }
+      catch (e) { return "azure"; }
+    })();
+    const azName = azEng === "xfyun" ? "讯飞 ISE" : "Azure";
+    const azPron = avgBy(e, "azPron", azEng);
+    const azAcc = avgBy(e, "azAcc", azEng);
+    const azFlu = avgBy(e, "azFlu", azEng);
+    const azCount = e.filter(function (r) { return r && r.src === azEng; }).length;
 
     const dims = [
       { key: "pron", label: "跟读词形命中", val: eTerm, from: "跟读 · 浏览器 ASR 转写", href: "#/eval4", tip: "参考句里的术语词有没有被你读的词形对上——这是词形命中，不是发音的声学评分（识别≠发音）" },
@@ -103,9 +111,9 @@
     /* 跨仪器 / 不同量表的量：只在这里单列，不进雷达轴、不进综合分 */
     const extras = [
       { label: "自由表达流畅（启发式）", val: sFlu, from: "自由表达 · 纯文本统计", tip: "含填充词密度与语速的启发式估算，与「跟读词形完整度」不是同一台仪器" },
-      { label: "Azure 官方发音总分", val: azPron, from: "Azure 音素模型", tip: "官方加权分（脚本式朗读），与站内跟读词形分是两套量表" },
-      { label: "Azure 音素准确率", val: azAcc, from: "Azure 音素模型", tip: "音素与母语者的接近程度——不是四维里的「应答准确性」，两者不共用字段、不平均" },
-      { label: "Azure 官方流利度", val: azFlu, from: "Azure 音素模型", tip: "Azure 依据静默停顿给出的流利度，与站内启发式流利度不可比" }
+      { label: azName + " 官方发音总分", val: azPron, from: azName + " 音素模型", tip: "官方加权分（脚本式朗读），与站内跟读词形分是两套量表" },
+      { label: azName + " 音素准确率", val: azAcc, from: azName + " 音素模型", tip: "音素与母语者的接近程度——不是四维里的「应答准确性」，两者不共用字段、不平均" },
+      { label: azName + " 官方流利度", val: azFlu, from: azName + " 音素模型", tip: "依据静默停顿给出的流利度，与站内启发式流利度不可比" }
     ];
 
     const have = dims.filter(function (d) { return d.val != null; });
@@ -125,7 +133,7 @@
       dims: dims, extras: extras, overall: overall,
       nEval: e.length, nSpeech: s.length, n: nValid, nValid: nValid,
       validEval4: validEval4, validSpeech: validSpeech, nUnknown: nUnknown,
-      azCount: azCount, minSamples: MIN_SAMPLES, minDims: MIN_DIMS, enough: enough
+      azCount: azCount, azName: azName, minSamples: MIN_SAMPLES, minDims: MIN_DIMS, enough: enough
     };
   }
 
@@ -238,7 +246,7 @@
             return '<div class="rd-dim"><div class="rd-dim-head"><b>' + esc(x.label) + '</b><span>' + Math.round(x.val) + '/100</span></div>' +
               '<div class="rd-dim-meta">来源：' + esc(x.from) + ' · ' + esc(x.tip) + '</div></div>';
           }).join("") : '<p class="rd-dim-meta">暂无（练一次跟读或自由表达就会出现）。</p>'}
-          ${data.azCount ? "" : '<p class="rd-dim-meta" style="margin-top:6px">Azure 音素级分需在「四维口语实战」里配置 Azure Key 后单独评测；它与站内跟读词形分<b>不是同一个量表</b>。</p>'}
+          ${data.azCount ? "" : '<p class="rd-dim-meta" style="margin-top:6px">' + esc(data.azName || "在线引擎") + ' 音素级分需在「四维口语实战」里用当前选中的在线引擎（Azure / 讯飞 ISE）单独评测；它与站内跟读词形分<b>不是同一个量表</b>。</p>'}
         </div>
         <div class="card">
           <h3>最该先补的：${esc(worst ? worst.label : "")}</h3>

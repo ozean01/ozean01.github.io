@@ -23,7 +23,7 @@
        无法预先枚举；这不会削弱上面那条——要外发数据仍需先执行脚本。
      · cdn.jsdelivr.net 是 vendor 库的加载源（phonemizer / Azure Speech SDK /
        transformers / exceljs / 汇率接口），js/vendor 里没有内置副本时走它。 -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob: https: https://translate.google.com https://*.speech.microsoft.com; connect-src * blob:; font-src 'self' data:; worker-src 'self' blob: https://cdn.jsdelivr.net; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob: https: https://translate.google.com https://*.speech.microsoft.com; connect-src * blob: wss://ise-api.xfyun.cn; font-src 'self' data:; worker-src 'self' blob: https://cdn.jsdelivr.net; object-src 'none'; base-uri 'self'; form-action 'self'">
 <title>软包装外贸英语 · Soft Packaging Foreign Trade English</title>
 <meta name="description" content="一站式软包装外贸英语学习网站：核心术语、商务邮件、询盘报价、谈判、付款物流、展会口语、跨境电商，另含外贸实操 SOP（订单内部流转、PI/CI/PL/BL/CO 单证规范、报关报检、海运空运快递、T/T 与 L/C 风控、Incoterms 2020），支持朗读、跟读、听写、单词卡与测验。">
 <!-- SEO / 分享（Open Graph·Twitter·canonical）：
@@ -228,6 +228,29 @@
       </label>
       <p class="field-note" style="margin-top:8px"><b>开通三步</b>：① <a href="https://portal.azure.com" target="_blank" rel="noopener">portal.azure.com</a> → 创建资源 → 搜索「Speech」→ 免费层 F0 即可；② 资源页 →「密钥和终结点」→ 复制 <b>Key 1</b> 粘贴到上面；③ <b>Region 必须与建资源时选的区域一致</b>（如 eastasia）——不配对会 403。<br>免费额度 0.5M 字符/月（F0）：本站连听一个单元一遍 ≈ 5K 字符，约够 100 遍/月；价格以 Azure 官网为准。常见英文人声：en-US-JennyNeural、en-US-AriaNeural、en-US-GuyNeural、en-GB-SoniaNeural。失败时会自动回退浏览器语音。</p>
     </div>
+    <div class="field" id="setPAEngineField">
+      <label>🎯 在线发音评测引擎（逐词 / 音素级读错诊断）</label>
+      <select id="setPaEngine">
+        <option value="azure">Azure 发音评测（微软官方 · 音素级）</option>
+        <option value="xfyun">讯飞语音评测 ISE（国内直连 · 兼容性与响应更快）</option>
+        <option value="offline">关闭在线评测（只用离线判定，不联网）</option>
+      </select>
+      <p class="field-note">这一项决定「跟读诊断」里那份录音交给谁打分。<b>两个引擎的分数是两套量表，本站不做换算、不做平均</b>；成绩历史里会分别标注来源（Azure / 讯飞 ISE）。改完这里不影响上方「朗读人声」的选择。</p>
+      <div id="setXfyunFields" hidden>
+        <label style="margin-top:10px">讯飞 · APPID（仅保存在本浏览器）</label>
+        <input type="text" id="setXfyunAppId" value="" placeholder="控制台里的 APPID（8 位字符）" autocomplete="off">
+        <label style="margin-top:8px">讯飞 · APIKey</label>
+        <input type="password" id="setXfyunApiKey" value="" placeholder="APIKey" autocomplete="off">
+        <label style="margin-top:8px">讯飞 · APISecret</label>
+        <input type="password" id="setXfyunApiSecret" value="" placeholder="APISecret（用于本地计算 HMAC 签名，只发签名不发原文）" autocomplete="off">
+        <div style="margin-top:10px">
+          <button type="button" class="btn btn-outline btn-sm" data-action="settings-test-xfyun">🧪 测试讯飞评测</button>
+          <span class="field-note" id="xfyunTestResult" style="display:inline-block;margin:0 0 0 8px"></span>
+        </div>
+        <p class="field-note">测试会用一段 1 秒的合成音走完整流程：能校出「APPID / Key / Secret 是否配对、账号是否开通、网络能否连上 ise-api.xfyun.cn」。因为不是真人朗读，评测结果本身必然被判低分/无效，<b>这是正常的</b>，只看是否返回结果而不报鉴权错。</p>
+        <p class="field-note" style="margin-top:8px"><b>开通三步</b>：① <a href="https://console.xfyun.cn" target="_blank" rel="noopener">console.xfyun.cn</a> → 创建应用 → 找到「语音评测（流式版）」并领取免费额度；② 应用详情页复制 <b>APPID / APIKey / APISecret</b> 三个值粘贴到上面；③ 三个值必须来自<b>同一个应用</b>，否则会报 10105 鉴权失败。<br>凭据只存在本浏览器的 localStorage，随请求走的只有 HMAC 签名；<b>APISecret 不会以明文发出</b>。另需注意：系统时间偏差超过 5 分钟也会报 10105。</p>
+      </div>
+    </div>
     <div class="field">
       <label>发音人（浏览器语音时生效）</label>
       <select id="setVoice"><option value="">自动选择（优选高质量发音人）</option></select>
@@ -397,6 +420,10 @@
 <script src="js/flashcards.js" defer></script>
 <script src="js/quiz.js" defer></script>
 <script src="js/tutor.js" defer></script>
+<!-- 🎙 讯飞语音评测 ISE 流式版（第二评测引擎）已并入 js/eval4.js（文件末尾的 window.ISE 段），
+     不再单独占一个 <script>：省一个子资源，也不必再约定「谁先谁后」。
+     它只负责 WebSocket 鉴权签名 + 音频分帧 + XML 解析，把结果归一成与 Azure 同构的
+     {score,acc,flu,comp,words[]}，渲染仍走 eval4.js 的 azResultHtml。 -->
 <script src="js/eval4.js" defer></script>
 <script src="js/mistakes-page.js" defer></script>
 <script src="js/listen.js" defer></script>

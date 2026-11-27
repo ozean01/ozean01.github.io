@@ -11,7 +11,36 @@
      iOS 配额吃紧时外壳可能被连带淘汰。
    更新流程：改动文件后把 CACHE 版本号 +1；新 SW 安装完成会通知页面弹「有新版本」。 */
 
-const CACHE = "fte-v161";   /* ★ v1.42.0 跟读逐词诊断批（P0-2/P0-3 · 2026-11-24，用户反馈直接驱动）：
+const CACHE = "fte-v163";   /* ★ v1.43.1（2026-11-26，同一批收尾）：讯飞 ISE 由独立 js/ise.js **并入 js/eval4.js**。
+                              为什么合并：它只是「第二套逐词/逐音素引擎」，与 eval4 同属评测层，
+                              独立脚本要多占 1 个子资源（预算棘轮 61 条已满），也让「ise.js 必须排在
+                              eval4.js 之前」变成维护约定。合并后：子资源 62 → 61，
+                              导出仍是 window.ISE，行为不变。
+                              PRECACHE 70 → 69 条（移除 ./js/ise.js），按纪律升 CACHE 并刷新基线。
+
+                              —— v1.43.0 讯飞 ISE 第二评测引擎批（2026-11-26）：
+                              接入讯飞语音评测（ISE 流式版）作为**可切换**的第二评测引擎，与 Azure 并存；
+                              前提是 Azure 中国区走不通（站点 TTS/评测终结点硬编码全球域
+                              *.speech.microsoft.com，填中国区 Key+Region 必然域名不匹配），所以换国内引擎。
+                              · 讯飞引擎：wss://ise-api.xfyun.cn/v2/open-ise 浏览器直连——
+                                Web Crypto HMAC-SHA256 签 URL（Secret 不进 URL，只发签名）、
+                                首帧 ssb（read_sentence / ise / en_vip，英文文本前置 \uFEFF）、
+                                1280 字节/帧裸 PCM 分帧（aus 首 1 中 2 末 4）、末帧 status=2 收流、
+                                base64 XML → 与 Azure 同构的 {score,acc,flu,comp,words[]}。
+                                音素分取值有依据：phone 节点**没有分数字段**（gwpp 只是识别置信度 log 概率），
+                                故用所在 syll 的 syll_score×20；dp_message≠0 判读错（0 分）；
+                                ARPAbet（dh/ax/…）→ IPA 映射后复用站内 HIGH_RISK 提示。
+                              · js/eval4.js：新增 evalEngine/engineLabel/hasXfyun/paReady/iseFromPcm，
+                                shadowAssess 按所选引擎分流（同一份录音），结果渲染与 azResultHtml 共用一套
+                                az-word/音素 chip；保存时 src 记 azure / xfyun，两台引擎的分**不混算**。
+                              · js/app.js：设置页新增 #setPaEngine 引擎下拉 + 讯飞 APPID/APIKey/APISecret
+                                三输入（password）+ 「测试讯飞」自检（1 秒合成音走完签名→WS→分帧→解析，
+                                被判无效也算链路通）+ open/save 回填与落库。
+                              · js/radar.js：az* 三格只聚合**当前所选引擎**的记录，轴名随引擎显示（讯飞 ISE / Azure）。
+                              · index.html：设置面板字段。
+                              CSP 无需改动：无跨域 fetch，WebSocket 不受 connect-src 白名单影响且已是 *。
+
+                              —— 上一批：v1.42.0 跟读逐词诊断批（P0-2/P0-3 · 2026-11-24，用户反馈直接驱动）：
                               用户原话：「输出一堆音高曲线/语速对我用处不大，需要的是告诉我哪个单词读的不对、
                               正确读法是什么，或者句子中哪个地方需要改进。」
                               · js/eval4.js：新增 shadowAssess（一份录音多路判定）+ Azure 音素级逐音素解析

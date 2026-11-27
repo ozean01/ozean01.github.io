@@ -112,6 +112,10 @@ node tools/prepush-check.js   # 发布前：工作区干净 + CACHE 已升版 + 
 | `test-budget.js` | 子资源数 / JS gzip 总量 / 最大单文件（棘轮只紧不松，抬高要写理由） |
 | `test-ui-quality.js` | 触控目标、键盘/ARIA、暗色对比度、版本号单一来源 |
 | `test-shadow-diag.js` | 跟读逐词诊断：单词判定方向（重音/尾音/长元音）、句子风险与语调、Azure 逐音素点名、一份录音不复读、未配 Key 不给假分 |
+- **门禁红了不要自己抬上限**：`tools/test-budget.js` 的文件头注释块必须保持闭合（我曾敲坏注释导致门禁整片变红）；体积上限抬高只能在 `test-budget.js` 文件头写明理由，先减负再抬。
+- **别用 PowerShell 写中文文件**：`Set-Content -Encoding utf8`（PS 5.1）会把中文写坏；改代码用编辑工具，不要用 shell 重定向写文件。
+- **不要用 `git checkout` 回退未提交的改动**：会把当轮工作全部丢掉（本轮 eval4.js 一小时的改动被 checkout 清掉）；需要回退先确认工作区与目标文件状态。
+- **改代码前先读原文再动手改；别用批量替换脚本**：这轮 `diffE` 一处编辑误删了函数声明行，导致门禁变红——改一行读一行。
 | `test-assets.js` / `check-tracked.js` | 引用资源存在 + 预缓存完整 + 被引用的脚本已被 git 跟踪 |
 | `test-outcomes.js` / `test-p20.js` 等批次门禁 | 每批功能的验收不变量（照最新一批的写法新增） |
 

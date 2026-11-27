@@ -214,8 +214,8 @@ function runShadow(text, azureOn) {
   const offRun = await runShadow("thickness", false);
   ok("没配 Azure → 引擎走 offline", offRun.r.engine === "offline", offRun.r.engine);
   ok("没配 Azure → 不出现 Azure 音素分表（不给假分）", offRun.html.indexOf("az-scores") < 0);
-  ok("没配 Azure → 明确给出开启路径（Azure Key / wav2vec2）",
-    /Azure Key/.test(offRun.html) && /wav2vec2|音素级深度诊断/.test(offRun.html));
+  ok("没配 Azure → 明确给出开启路径（在线评测引擎 / wav2vec2）",
+    /在线评测引擎|Azure|讯飞/.test(offRun.html) && /wav2vec2|音素级深度诊断/.test(offRun.html));
   ok("离线模式仍给单词判定（thickness 的音节/重音项）", /这个词的判定/.test(offRun.html));
 
   /* ③-c 声学统计被折叠，不是主输出 */

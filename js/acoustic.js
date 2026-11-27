@@ -1,31 +1,14 @@
-/* ============ 🎙 声学反馈 · 音高曲线与停顿统计（Acoustic）============
-   为什么要有这个模块（P0-1，2026-10-24 评估结论）：
-     全站跟读反馈此前只有「逐词命中（ASR 比对）+ 出声时长启发式」，语调/停顿这些
-     「说得像不像」的核心信号一个都没测。而跟读录音本身（blob → decodeAudioData）
-     就是最现成的原材料——不需要任何 API、任何模型，纯前端 DSP 就能测。
-
-   数据来源与口径（诚实边界，不可越界）：
-     ① 只分析**用户自己的录音**。TTS 原声（speechSynthesis）不给页面音频流，
-        无法采集对照曲线——所以本模块**不做**「你的音高 vs 原声音高」的自动对比，
-        用户以 🔁 A/B 回听 + 本曲线自查。不要发明假的对照曲线。
-     ② 音高检测是**基频（F0）估计**，不是音素判分；识别≠发音，曲线≠教学结论，
-        输出一律用「约 / 偏 / 试试」措辞（describe）。
-     ③ 超长录音只分析前 MAX_SEC 秒并在结果里如实标注（capped）。
-
-   导出（window.Acoustic，纯函数，Node 可测）：
-     analyzePcm(pcm, sr)          一站式：{ ok, f0, rms, hopSec, durationSec, capped,
-                                              voicedRatio, pitch:{...}, silence:{...} }
-     f0Contour(pcm, sr)           自相关基频：{ f0, rms, hopSec }（0 = 未成嗓/静音帧）
-     silenceProfile(rms, hopSec)  停顿统计：{ pauses, count, totalSec, longestSec, speechSec }
-     pitchStats(f0)               { medianHz, rangeSemitones, tail, tailDeltaSemitones }
-     describe(an)                 给用户的一句话解读（UI 直接可用的中文文案）
-     drawPitchCurve(canvas, an)   画音高曲线（仅浏览器调用）
-
-   实现口径：
-     · 8kHz 重采样后做帧分析：窗 40ms、跳 10ms——人声基频范围 60–400Hz 足够。
-     · 帧成嗓判定：RMS 超过自适应阈值 且 自相关峰值清晰度 ≥ CLARITY_MIN。
-     · 八度错误防护：优先更短的滞后（更高的 F0），当清晰度接近时（≥0.9×）。
-     · 停顿 = 无声段 ≥ PAUSE_MIN_SEC；成嗓占比、最长停顿都来自同一阈值口径。 */
+/* 声学反馈·音高曲线与停顿统计（Acoustic）。P0-1（2026-10-24）：跟读反馈此前只有「逐词命中+出声时长启发式」，
+   语调/停顿这些「说得像不像」的核心信号一个没测；跟读录音（blob→decodeAudioData）就是现成原材料，纯前端 DSP 无需 API/模型。
+   诚实边界：① 只分析用户自己的录音（TTS 原声不给音频流，无法采集对照曲线，本模块不做
+   「你的音高 vs 原声」对照，用户以 🔁 A/B 回听 + 本曲线自查）；
+   ② 音高是基频 F0 估计不是音素判分，输出一律「约/偏/试试」措辞；③ 超长录音只分析前 MAX_SEC 秒并标注 capped。
+   导出（window.Acoustic，纯函数、Node 可测）：analyzePcm(pcm,sr) 一站式 {ok,f0,rms,hopSec,durationSec,capped,
+   voicedRatio,pitch,silence}；f0Contour（自相关基频，0=未成嗓/静音帧）；silenceProfile(rms,hopSec) {pauses,count,
+   totalSec,longestSec,speechSec}；pitchStats(f0) {medianHz,rangeSemitones,tail,tailDeltaSemitones}；
+   describe(an) 一句话解读；drawPitchCurve(canvas,an) 仅浏览器。实现：8kHz 重采样+窗 40ms/跳 10ms 帧分析；
+   帧成嗓=RMS 超自适应阈值 且 自相关清晰度≥CLARITY_MIN；八度错误防护（清晰度≥0.9× 优先更短滞后）；
+   停顿=无声段≥PAUSE_MIN_SEC。 */
 (function () {
   "use strict";
 
@@ -171,29 +154,20 @@
     return { medianHz: Math.round(medianHz), rangeSemitones: Math.round(rangeSemitones * 10) / 10, tail: tail, tailDeltaSemitones: Math.round(tailDelta * 10) / 10 };
   }
 
-  /* ==================== 🎓 单词级诊断（逐词跟读用，纯离线）====================
-     来历（2026-11-24 用户反馈）：跟读面板原来只给「音高曲线 + 语速」这类统计，
-     用户明确说「没用，要的是告诉我哪个词读错、正确读法是什么、句子哪处要改」。
-
-     为什么放在本模块：判定只需要**已录到的 PCM + 站内 IPA**，不需要识别服务、不需要模型。
-     单词录音时「音频 ↔ 词」的对齐是平凡的（整段就是这个词），所以可以做下面四件事——
-
-     ① 音节数：IPA 里的元音核个数 vs 实测「能量隆起」个数。差 ≥1 就提示（可能吞音或多读）。
-     ② 重音位置：每个音节取 rms 峰值 + 音高均值，合成响度分，最高者 = 实测重读音节；
-        与 IPA 中 ˈ 之后的元音核序号比对。放错重音会改变词义（CONtract 合同 / conTRACT 收缩），
-        这条最值钱。
-     ③ 词尾摩擦音：只有擦音（/s/ /z/ /f/ /v/ /θ/ /ð/ /ʃ/ /ʒ/ /tʃ/ /dʒ/）能靠高频能量判——
-        对这类尾音看最后 120ms 的高频比是否明显高于元音段；不明亮 → 尾音可能没发出来。
-        /l/ /r/ /m/ /n/ 与元音同为低频持续音，纯 DSP 无法区分「发了」与「吞了」——
-        **不猜、不报**（这类词只给音节数与重音判定）。
-     ④ 长元音时长：/iː/ /uː/ /ɑː/ 这类长音，实测该段时长 < 90ms → 读太短
-        （lead /liːd/ 读成 /lɪd/ 就成了 lid）。
-
-     诚实边界（写死在输出里，不得越界）：
-       · 本判定是**声学参考**，不是音素评分：它能确认「重音落在第 2 音节」「尾音很弱」，
-         但不能确认「你把 /θ/ 读成了 /s/」——那需要音素级模型（Azure 音素级评测 / wav2vec2 深度诊断）。
-       · 所有文案用「可能 / 多半 / 建议」措辞；不给百分制分数（没有标尺，给了就是假的）。
-       · 单词录音才成立：句子录音时音频与词无法对齐，本函数不调用（由调用方保证）。 */
+  /* 单词级诊断（逐词跟读用，纯离线）。来历：2026-11-24 用户反馈「音高曲线/语速没用，要的是
+     告诉我哪个词读错、正确读法是什么、句子哪处要改」。判定只需**已录到的 PCM + 站内 IPA**，
+     不需要识别服务/模型；单词录音时「音频↔词」对齐平凡（整段就是这个词），可做四件事：
+       ① 音节数：IPA 里元音核个数 vs 实测「能量隆起」个数，差 ≥1 就提示（可能吞音或多读）；
+       ② 重音位置：每音节取 rms 峰值+音高均值合成响度分，最高者=实测重读音节，与 IPA 中 ˈ
+          之后的元音核序号比对。放错重音会改词义（CONtract 合同/conTRACT 收缩），这条最值钱；
+       ③ 词尾摩擦音：只有擦音（/s/ /z/ /f/ /v/ /θ/ /ð/ /ʃ/ /ʒ/ /tʃ/ /dʒ/）能靠高频能量判——
+          看最后 120ms 的高频比是否明显高于元音段；/l/ /r/ /m/ /n/ 与元音同为低频持续音，
+          纯 DSP 无法区分「发了」与「吞了」——**不猜、不报**（这类词只给音节数与重音判定）；
+       ④ 长元音时长：/iː/ /uː/ /ɑː/ 这类长音实测 < 90ms → 读太短（lead /liːd/ 读成 /lɪd/ 就成了 lid）。
+     诚实边界（写死在输出里，不得越界）：本判定是**声学参考**不是音素评分——能确认「重音落在
+     第 2 音节」「尾音很弱」，但不能确认「把 /θ/ 读成 /s/」（那需要 Azure 音素级 / wav2vec2）；
+     所有文案用「可能/多半/建议」措辞；不给百分制分（没有标尺，给了就是假的）；
+     单词录音才成立：句子录音时音频与词无法对齐，本函数不调用（由调用方保证）。 */
 
   const VOWELS = ["iː", "uː", "ɑː", "ɔː", "ɜː", "aɪ", "eɪ", "ɔɪ", "aʊ", "oʊ", "ɪə", "eə", "ʊə",
     "i", "ɪ", "e", "ɛ", "æ", "ɑ", "ɒ", "ɔ", "ʊ", "u", "ʌ", "ɜ", "ə", "ɚ", "ɝ", "y", "ø", "œ", "ɪ", "ɑ"];
@@ -282,9 +256,12 @@
     for (let f = 0; f < nFrames; f++) { if (rms[f] >= thr) { if (first < 0) first = f; last = f; } }
     if (first < 0 || last - first < 3) return { ok: false, reason: "silence" };
 
-    /* 音节切分：rms 包络超过峰值 35% 的连通段；段间间隔 < 60ms 视为同音节（连读/弱读不断开）。 */
+    /* 音节切分：rms 包络超过峰值 18% 的连通段；段间间隔 < 60ms 视为同音节（连读/弱读不断开）。
+       注意：段间是「相对各自峰值」的谷值（真实语流里弱元音的谷常在 0.35×主峰 以下），
+       若把「谷 < 0.35×peak」当作音节分隔（此前实现），任何真实读法都会被判「音节数错」；
+       0.18 仍高于成嗓阈值 8%，只切掉真正的无声间隙。 */
     const peak = (function () { let m = 0; for (let f = first; f <= last; f++) if (rms[f] > m) m = rms[f]; return m; })();
-    const segThr = Math.max(peak * 0.18, thr * 1.5);   /* 低于 0.18×峰值就把「读得轻的音节」全漏掉 */
+    const segThr = Math.max(peak * 0.18, thr * 1.5);   /* 低于 0.18×峰值（≈高于成嗓阈值）才算出声段 */
     const MERGE_GAP = 0.06;
     const segs = [];
     let cur = null;
@@ -357,29 +334,32 @@
     }
     /* ③ 词尾摩擦音：只有 /s z f v θ ð ʃ ʒ tʃ dʒ/ 这类能靠高频能量判
        （/l/ /r/ /m/ /n/ 与元音同为低频持续音，纯 DSP 分不出「发了」还是「吞了」——不猜、不报）。
-       判据：词尾 120ms 的高频比（一阶差分能量/总能量）与元音段比。摩擦音应明显更高。 */
+       判据：词尾 120ms 的每帧差分能量均值 vs 元音段（同口径）。擦音应明显更高。 */
     const FRICATIVE_FINAL = ["s", "z", "f", "v", "θ", "ð", "ʃ", "ʒ", "tʃ", "dʒ"];
     if (merged.length) {
       const tk = ipaTokens(ipa);
       const lastPh = tk[tk.length - 1];
       if (lastPh && FRICATIVE_FINAL.indexOf(lastPh) !== -1) {
-        const hfRatio = function (aFrame, bFrame) {
-          const a = Math.max(1, aFrame * hop), b = Math.min(x.length, bFrame * hop + win);
-          let d = 0, e = 0;
-          for (let i = a; i < b; i++) { const df = x[i] - x[i - 1]; d += df * df; e += x[i] * x[i]; }
-          return e > 1e-9 ? d / e : 0;
+        const diffE = function (a, b) {
+          const i0 = Math.max(1, a * hop), i1 = Math.min(x.length - 1, b * hop + win);
+          let s = 0;
+          for (let i = i0; i < i1; i++) { const df = x[i] - x[i - 1]; s += df * df; }
+          return s;
         };
         let loud = merged[0];
         merged.forEach(function (sg) { if (sg.peak > loud.peak) loud = sg; });
-        const vowelHf = hfRatio(loud.a, loud.b);
-        const tailHf = hfRatio(Math.max(first, last - 12), last);   /* 最后 120ms */
-        measured.tailHf = vowelHf > 0 ? Math.round(tailHf / vowelHf * 100) / 100 : null;
-        /* 阈值 1.25：擦音的高频比通常明显高于元音（实测噪声段可达 2 倍以上）；
-           1.02 这类「和元音差不多」才是擦音没发出来的信号。 */
-        if (vowelHf > 0 && tailHf < vowelHf * 1.25) {
+        const vN = Math.max(1, loud.b - loud.a + 1), tN = Math.max(1, last - Math.max(first, last - 12) + 1);
+        const vowelHf = diffE(loud.a, loud.b) / vN;
+        const tailHf = diffE(Math.max(first, last - 12), last) / tN;   /* 同口径：每帧差分能量均值 */
+        const ratio = vowelHf > 0 ? tailHf / vowelHf : null;
+        measured.tailHf = ratio == null ? null : Math.round(ratio * 100) / 100;
+        /* 阈值 1.25：擦音段每帧差分能量通常明显高于元音段（噪声合成可达 2 倍以上）；
+           比值 < 1.25 才报「擦音可能没发出来」。幅度本身不参与判定——轻读但出声的擦音照样过关，
+           避免「读得轻」被误判成「没读」。 */
+        if (ratio != null && ratio < 1.25) {
           findings.push({
             kind: "tail", sev: "warn", sym: "/" + lastPh + "/",
-            msg: "词尾 /" + lastPh + "/ 没有明显的摩擦声（高频能量约为元音段的 " + Math.round(tailHf / vowelHf * 100) +
+            msg: "词尾 /" + lastPh + "/ 没有明显的摩擦声（高频能量约为元音段的 " + Math.round(ratio * 100) +
               "%，擦音通常要高得多），这个尾音可能没发出来",
             tip: "词尾擦音要送气、出声：customs /ˈkʌstəmz/ 的 /z/、price list 的 /s/、with 的 /ð/ 都要听得见，别在元音处就停"
           });

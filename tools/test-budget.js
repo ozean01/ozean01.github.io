@@ -256,11 +256,28 @@ const kb = function (n) { return Math.round(n / 1024) + "KB"; };
         index.html 子资源与 PRECACHE 里；新文件只有门禁 tools/test-shadow-diag.js，不进站点包）；
         **biggestGzKB 不升**（app.js 反而降了 0.6KiB，仍 114）。
       · 依据：新门禁 tools/test-shadow-diag.js（35 条：判定方向 / 语调方向 / Azure 25 音素点名 /
-        一份录音不复读 / 未配 Key 不给假分）。其余两条上限不放松。 */
+         一份录音不复读 / 未配 Key 不给假分）。其余两条上限不放松。
+      讯飞 ISE 第二评测引擎批（2026-11-26）第十八次上调：gzTotalKB 874 → 881（+7KB，约 +0.80%），理由如下：
+       · 本批是**功能批**（用户要求：Azure 中国区账号走不通，要能拿「逐词/逐音素」判定）：
+         把讯飞语音评测 ISE 流式版作为**可切换**的第二评测引擎，与 Azure 并存，浏览器直连
+         （wss://ise-api.xfyun.cn/v2/open-ise，Web Crypto 算 HMAC-SHA256 签 URL、Secret 不进网络头）。
+         新增代码集中在 js/eval4.js（ise.js 已并入、省 1 个子资源；+约 6.9KB gzip），
+         另加设置页 UI（index.html +29 行）与门禁 tools/test-ise.js（23 条，锁解析口径/签名安全/
+         拾取口径——sr 如实透传、wordCheck 任意 sr 可判、静音必拒）。
+       · **已先按纪律减负**：本批**新增 0 个子资源**（原独立 js/ise.js 并入 eval4.js 末尾，
+         子资源 62 → 61；PRECACHE 70 → 69 条）；app.js 压掉 12 处装饰横幅 + 几段历史叙述
+         （117,711 → 116,559B gzip，114.95 → **113.83KiB**，biggestGzKB 不升）；eval4.js 与
+         acoustic.js 压掉文件头与 4 段历史注释（eval4 41.0 → 40.7KB，acoustic 10.7 → 10.2KB）。
+         本门禁口径**实测 879.81KiB（900,923B）**，881 = 实测 + 约 1.19KB 容差（约 0.14%）——**超过即红**。
+       · **不新增脚本/请求**：subResources 仍 61（讯飞引擎并入 eval4.js、PRECACHE 69 条）；
+         **biggestGzKB 不升**（app.js 113.83KiB 反而下降）。
+       · 依据：新门禁 tools/test-ise.js（23 条：XML 解析口径/音素分取 syll_score 而非 gwpp/dp_message
+         判错/无效录音/签名 URL 不含 Secret/拾取口径——sr 如实透传、wordCheck 任意 sr 可判、
+         全静音必拒、0.1s too-short）。其余两条上限不放松。 */
 const BUDGET = {
-  subResources: 61,      // 实测 61（60 脚本 + 1 样式表；诊断批无新脚本、请求数不变）
-  gzTotalKB: 874,        // 实测 871.75KiB（acoustic +4KB / eval4 +7KB / phonemes +1KB / css +1KB，app.js -0.6KB）
-  biggestGzKB: 114       // 实测 app.js 113.37KiB（本批删掉 fillAcoustic 后下降）
+  subResources: 61,      // 实测 61（60 脚本 + 1 样式表；讯飞引擎并入 eval4.js、子资源不变）
+  gzTotalKB: 881,        // 实测 879.81KiB（讯飞 ISE 引擎 +约 6.9KB，已先减负 1.5KB；18 次上调）
+  biggestGzKB: 114       // 实测 app.js 113.83KiB（本批减负后下降）
 };
 
 check("引用子资源数 ≤ " + BUDGET.subResources, subResources <= BUDGET.subResources,
