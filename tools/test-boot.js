@@ -278,7 +278,7 @@ check("本周自测已拆成两栏", /prog-h-behavior/.test(coachHtml) && /prog-
 check("本周自测附「过程 vs 结果」提示", /左边是<b>过程<\/b>，右边才是<b>结果<\/b>/.test(coachHtml));
 
 const speakHtml = renderPage("#/speaking");
-check("口语测评页声明自己是「能力证据」", /能力证据/.test(speakHtml));
+check("口语测评页声明自己是「能力证据」栏目，且带练习反馈口径（不夸大）", /能力证据/.test(speakHtml) && /练习反馈口径/.test(speakHtml));
 
 /* 复制的自测文本同样分栏（纯文本，供粘贴到周报/聊天） */
 const repText = (ctx.window.FTE_BOOT && ctx.window.FTE_BOOT.localReportText)

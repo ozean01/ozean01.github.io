@@ -11,14 +11,22 @@
      iOS 配额吃紧时外壳可能被连带淘汰。
    更新流程：改动文件后把 CACHE 版本号 +1；新 SW 安装完成会通知页面弹「有新版本」。 */
 
-const CACHE = "fte-v163";   /* ★ v1.43.1（2026-11-26，同一批收尾）：讯飞 ISE 由独立 js/ise.js **并入 js/eval4.js**。
-                              为什么合并：它只是「第二套逐词/逐音素引擎」，与 eval4 同属评测层，
-                              独立脚本要多占 1 个子资源（预算棘轮 61 条已满），也让「ise.js 必须排在
-                              eval4.js 之前」变成维护约定。合并后：子资源 62 → 61，
-                              导出仍是 window.ISE，行为不变。
-                              PRECACHE 70 → 69 条（移除 ./js/ise.js），按纪律升 CACHE 并刷新基线。
+const CACHE = "fte-v164";   /* ★ v1.44.0 提示词科学化批（2026-11-28，check-prompt-v2.md 驱动）：
+                              按「先完善提示词 → 再执行检查」口径，把面向用户的措辞逐条打分
+                              （可验证 / 不夸大 / 接披露出口），落 14 条优化（C-1~C-14）。
+                              · js/radar.js：「能力证据」栏目保留（test-boot 锚点），但补「练习反馈口径」
+                                不夸大；「站内相对水平」→「站内练习反馈，非官方量表、非能力证明」（L173/L219/L334）；
+                                overall 样本门文案写明「需有效测评 ≥3 条且已测维度 ≥3 个」（SCORE-INTERPRETATION #1 硬门槛）。
+                              · js/eval4.js：在线引擎失败（Azure/讯飞）sop-warn 追加 disclosureHtml()（C-2/C-10），
+                                失败提示写明「仅声学参考，音素级需在线」。
+                              · js/acoustic.js：findings 加判据文案（音节「能量隆起计数+可能吞音/多读」、
+                                擦音「最后 120ms 高频比 < 1.25×」、长元音「参考 ≥ 90ms」、整体时长「参考 = 音素数×75ms+50ms」）。
+                              · js/phonemes.js：句语调方向加「只给方向，没测你的实际音高；测音高看声学统计折叠项」。
+                              · js/tutor.js：10 分制标「未落盘、不可核验」，system prompt + 复选框 + 预设 toast 三处同步。
+                              门禁：test-boot 加严（能力证据 + 练习反馈口径同现）；test-shadow-diag / test-ai-prompt-inventory /
+                              test-honesty 全绿。PRECACHE 清单与指纹不变（仍 69 条），按纪律升 CACHE fte-v163 → fte-v164。
 
-                              —— v1.43.0 讯飞 ISE 第二评测引擎批（2026-11-26）：
+                              —— 上一批：v1.43.1 讯飞 ISE 并入 eval4（2026-11-26）：
                               接入讯飞语音评测（ISE 流式版）作为**可切换**的第二评测引擎，与 Azure 并存；
                               前提是 Azure 中国区走不通（站点 TTS/评测终结点硬编码全球域
                               *.speech.microsoft.com，填中国区 Key+Region 必然域名不匹配），所以换国内引擎。

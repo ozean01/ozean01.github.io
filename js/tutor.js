@@ -246,7 +246,7 @@
     if (coach && coach.iPlus) L.push("Input difficulty: aim for the student to understand about 80% of what you say and to meet about 20% new words or structures. Slightly above their level, never overwhelming. If they look lost, drop one level back.");
     if (coach && coach.waitDone) L.push("Turn-taking: when the student is several sentences in, wait until they say \"I'm done\" before you reply. Do not assume they're done from a short pause, and never finish their sentences for them.");
     if (coach && coach.correctFormat) L.push("When you review an error, present it in these 4 labeled lines so the student can compare:\n  ① My sentence (the original)\n  ② Correct grammar\n  ③ More natural\n  ④ Why it was wrong");
-    if (coach && coach.score) L.push("At the end of the session, give the student a score out of 10 and name what to focus on next time, then suggest one small challenge for the next session.");
+    if (coach && coach.score) L.push("At the end of the session, give the student a score out of 10 and name what to focus on next time, then suggest one small challenge for the next session. （本分仅口头反馈，未解析落盘、不可核验；要量化记录请去「四维口语实战」或「📡 口语测评」。）");
     if (coach && coach.termCheck) L.push("Content-verification mode: foreign-trade industry terminology (e.g. laminating, corona treatment, MOQ, peel strength) is exact and high-stakes. When the student produces or you supply such a term, briefly add a short note like [请人工核对术语：xxx] if you are not fully certain of its standard technical English, so the student double-checks it in their glossary before using it in real business. This also covers any exact figure, standard number, tariff code, liability split or test condition — never state one without 「请人工核对：<该点>」 and a pointer to the official text, the supplier TDS / customs tariff / bank, as applicable. Note: this switch only ADDS a reminder to the coach line — the FACT BOUNDARY block at the end of this system message applies unconditionally whether this switch is on or off.");
     if (coach && coach.concise) L.push("Feedback must be minimal and surgical (\"enough, and no simpler\"): explain at most ONE most-relevant point each time, review at most 2 errors per round, offer at most 1 more natural expression and 1 sentence worth repeating, then STOP. Do not over-explain, do not pile on extra grammar rules or alternative wordings, and stop once the student can confidently proceed. Precise and economical answers only — never a wall of text.");
     return L.join("\n");
@@ -590,7 +590,7 @@
           </div>
           <div class="form-row" style="display:flex;gap:20px;align-items:center;flex-wrap:wrap">
             <label class="step-toggle" title="我说完前不要插话回应"><input type="checkbox" id="coachWait"${cfg.coach && cfg.coach.waitDone ? " checked" : ""}> 等我说完再回应（<b>I'm done</b> 后再答）</label>
-            <label class="step-toggle" title="会话结束给出 10 分制评分与下次重点"><input type="checkbox" id="coachScore"${(cfg.coach && cfg.coach.score) || !cfg.coach ? " checked" : ""}> 结束给出 10 分制评分</label>
+            <label class="step-toggle" title="会话结束给出 10 分制评分与下次重点（本分仅口头反馈，未落盘、不可核验）"><input type="checkbox" id="coachScore"${(cfg.coach && cfg.coach.score) || !cfg.coach ? " checked" : ""}> 结束给出 10 分制评分（未落盘）</label>
             <label class="step-toggle" title="让对话难度保持在「约 80% 可懂 + 20% 新表达」"><input type="checkbox" id="coachIPlus"${cfg.coach && cfg.coach.iPlus ? " checked" : ""}> 80% 可懂 + 20% 新</label>
             <label class="step-toggle" title="集中复盘时按「我的原句 / 正确版 / 更自然版 / 原因」四段式输出，解决中式英语"><input type="checkbox" id="coachFormat"${cfg.coach && cfg.coach.correctFormat ? " checked" : ""}> 四段式纠错</label>
             <label class="step-toggle" title="默认已开启（P0-06）。AI 对拿不准的行业术语、数值、标准号、Incoterms 责任划分会标注「请人工核对」；关闭它也不会关掉事实边界，只会少一句提醒"><input type="checkbox" id="coachTermCheck"${cfg.coach && cfg.coach.termCheck ? " checked" : ""}> 人工核对提示（术语/数值/标准号）</label>
@@ -2056,7 +2056,7 @@
     cfg.systemPrompt = c.systemPrompt;
     cfg.coach = c.coach;
     saveCfg(cfg);
-    toast("⤵ 已应用教练式预设：先交流、每 3 轮复盘、卡住给关键词、结束 10 分制评分");
+    toast("⤵ 已应用教练式预设：先交流、每 3 轮复盘、卡住给关键词、结束 10 分制评分（未落盘）");
     render();
   }
 

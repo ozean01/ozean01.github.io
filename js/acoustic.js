@@ -318,9 +318,9 @@
       const diff = expected.syllables - measured.syllables;
       findings.push({
         kind: "syllable", sev: "warn",
-        msg: "音标有 " + expected.syllables + " 个音节，你的录音里有 " + measured.syllables + " 段" +
-          (diff > 0 ? "—— 可能吞了音（常见于词尾辅音、-ed、-s）" : "—— 可能多读了一个音或把音节拆开了"),
-        tip: "放慢，按音标逐音节读一遍，每个元音都读出来"
+        msg: "音标有 " + expected.syllables + " 个音节，你的录音里有 " + measured.syllables + " 段（能量隆起计数，" +
+          (diff > 0 ? "少 " + diff + " 段——可能吞了音（常见于词尾辅音、-ed、-s）" : "多 " + Math.abs(diff) + " 段——可能多读了一个音或把音节拆开了") + "）",
+        tip: "放慢，按音标逐音节读一遍，每个元音都读出来；再录一次对照段数是否对上"
       });
     }
     /* ② 重音位置 */
@@ -359,8 +359,8 @@
         if (ratio != null && ratio < 1.25) {
           findings.push({
             kind: "tail", sev: "warn", sym: "/" + lastPh + "/",
-            msg: "词尾 /" + lastPh + "/ 没有明显的摩擦声（高频能量约为元音段的 " + Math.round(ratio * 100) +
-              "%，擦音通常要高得多），这个尾音可能没发出来",
+            msg: "词尾 /" + lastPh + "/ 没有明显的摩擦声（最后 120ms 高频能量约为元音段的 " + Math.round(ratio * 100) +
+              "%，判据 < 1.25×；擦音通常要高得多），这个尾音可能没发出来",
             tip: "词尾擦音要送气、出声：customs /ˈkʌstəmz/ 的 /z/、price list 的 /s/、with 的 /ð/ 都要听得见，别在元音处就停"
           });
         }
@@ -370,7 +370,7 @@
     if (expected.longVowel && measured.longestSec > 0 && measured.longestSec < 0.09) {
       findings.push({
         kind: "vowel", sev: "warn",
-        msg: "最长的一段只有 " + Math.round(measured.longestSec * 1000) + "ms——长元音（/iː/ /uː/ /ɑː/）要拉够，别读成短音",
+        msg: "最长的一段只有 " + Math.round(measured.longestSec * 1000) + "ms（参考 ≥ 90ms）——长元音（/iː/ /uː/ /ɑː/）要拉够，别读成短音",
         tip: "lead /liːd/ 说成 /lɪd/ 就成了 lid（盖子）；先把嘴角展开、肌肉绷紧、拖长，再连读"
       });
     }
@@ -380,7 +380,7 @@
     if (measured.voicedSec > refSec * 1.9 && tk.length > 2) {
       findings.push({
         kind: "extra", sev: "info",
-        msg: "你读的时间约为参考的 2 倍——可能是把辅音之间补了元音（consonant 之间不要加「呃」）",
+        msg: "你读的时间约为参考的 2 倍（参考 = 音素数 × 75ms + 50ms，≈ 按音素逐个读的标准时长）——可能是把辅音之间补了元音（consonant 之间不要加「呃」）",
         tip: "每个词都是一个整体：辅音紧接元音，中间不额外加音"
       });
     } else if (measured.voicedSec < refSec * 0.5 && tk.length > 2) {

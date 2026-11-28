@@ -3,7 +3,7 @@
    与「自由表达分析」（fte-speech-v1：words / rate / fluency / ai.grammar / ai.expression）
    聚合成一张【五维口语雷达】+ 一个【站内练习分档】+ 最弱维度建议 + 导出图片（PNG）。
 
-   诚实：这是【站内相对水平】（基于你在本站练过的成绩），不声称与官方 CEFR 口语量表对齐；
+   诚实：这是【站内练习反馈】（基于你在本站练过的成绩），不声称与官方 CEFR 口语量表对齐、不是能力证明；
    数据少时明确提示"样本不足，多练几次更准"。纯静态 + canvas，零后端。 */
 (function () {
   "use strict";
@@ -170,14 +170,14 @@
       <h2>📡 口语水平概览</h2>
       <div class="en">把你练过的「四维口语实战」+「自由表达分析」聚合成一张五维雷达 + 站内练习分档</div>
       <div class="en" style="margin-top:4px;font-size:12.5px;color:var(--muted)">
-        最近 ${n} 条记录（四维 ${data.nEval} · 自由表达 ${data.nSpeech}），其中带来源标记的<b>有效测评 ${data.nValid} 条</b>。<b>站内相对水平，非官方量表</b>；练得越多越准。
+        最近 ${n} 条记录（四维 ${data.nEval} · 自由表达 ${data.nSpeech}），其中带来源标记的<b>有效测评 ${data.nValid} 条</b>。<b>站内练习反馈，非官方量表、非能力证明</b>；练得越多越准。
       </div>
       <div class="en" style="margin-top:4px;font-size:12.5px;color:var(--muted)">
         每根轴只由<b>一台仪器</b>喂数：跟读两轴来自 ASR 转写、语法与应答·逻辑来自 AI 判断、词汇量来自去重词数统计。
         不同仪器（含 Azure 音素级分）<b>不平均</b>，另有来源不明或没打来源标记的历史记录不计入这些轴。
       </div>
       <div class="en" style="margin-top:4px;font-size:12.5px;color:var(--primary)">
-        这一页是<b>能力证据</b>（说得怎么样），与「计划·打卡·手册」记的<b>坚持</b>（练了多少）是两回事——打卡天数不能代替它。
+        这一页是<b>能力证据</b>栏目（说得怎么样，练习反馈口径），与「计划·打卡·手册」记的<b>坚持</b>（练了多少）是两回事——打卡天数不能代替它。
       </div>
     </div>`;
   }
@@ -188,7 +188,7 @@
     const legacy = data && data.nUnknown
       ? '<div class="field-note" style="margin-top:12px;text-align:left">ℹ️ 检测到 <b>' + data.nUnknown +
         '</b> 条旧成绩（本批之前写入，没有来源标记）。它们当中的「准确率」可能来自 Azure 音素模型、也可能来自 AI 内容判断，' +
-        '两者不是同一个构念，因此<b>不进入任何能力轴</b>——这不是把你的成绩丢掉，而是不让无法解释的数字冒充能力证据。' +
+        '两者不是同一个构念，因此<b>不进入任何能力轴</b>——这不是把你的成绩丢掉，而是不让无法解释的数字冒充练习反馈。' +
         '做一轮新的「四维口语实战」或「自由表达分析」，就会留下带来源标记的成绩。</div>'
       : "";
     return `
@@ -216,7 +216,7 @@
           <div class="rd-score">${data.overall == null ? "—" : data.overall}<span>/100</span></div>
           <div class="rd-rank ${rk ? rk.cls : ""}">${rk ? rk.ic + " " + rk.name : "未评定"}</div>
           <div class="rd-rank-desc">${rk ? esc(rk.desc) : (data.enough ? "先多练几次，就会出现你的站内练习分档。" : "样本不足（有效测评已 " + data.nValid + " / " + data.minSamples + " 条、已测维度 " + data.dims.filter(function (d) { return d.val != null; }).length + " / " + data.minDims + " 个）——先多练几轮再给分档，避免拿一次成绩当水平。")}</div>
-          <div class="rd-disclaimer">⚠️ 本<b>站内练习分档</b>为<b>站内相对水平</b>（基于你在本站练过的成绩归一），不与官方 CEFR 口语量表对齐；样本少时会偏差，练得越多越真实。${data.enough ? "" : "<b>当前有效测评 " + data.nValid + " / " + data.minSamples + " 条，综合分与练习分档暂不给出。</b>"}</div>
+          <div class="rd-disclaimer">⚠️ 本<b>站内练习分档</b>为<b>站内练习反馈</b>（基于你在本站练过的成绩归一），不与官方 CEFR 口语量表对齐、不是能力证明；样本少时会偏差，练得越多越真实。${data.enough ? "" : "<b>当前有效测评 " + data.nValid + " / " + data.minSamples + " 条、已测维度 " + data.dims.filter(function (d) { return d.val != null; }).length + " / " + data.minDims + " 个，综合分与练习分档暂不给出（需有效测评 ≥" + data.minSamples + " 条且已测维度 ≥" + data.minDims + " 个）。</b>"}</div>
           <canvas id="radarCanvas" width="560" height="420"></canvas>
           <div class="rd-actions">
             <button class="btn btn-primary btn-sm" data-radar="export">⬇️ 导出口语雷达图</button>
@@ -331,7 +331,7 @@
     c.drawImage(tmp, 0, 0);
     c.restore();
     c.fillStyle = "#64748b"; c.font = "12px 'Segoe UI','Microsoft YaHei',sans-serif"; c.textAlign = "left";
-    c.fillText("站内相对水平，非官方 CEFR 量表。四维 " + data.nEval + " 条 · 自由表达 " + data.nSpeech + " 条（有效测评 " + data.nValid + " 条）。", 28, 600);
+    c.fillText("站内练习反馈，非官方 CEFR 量表、非能力证明。四维 " + data.nEval + " 条 · 自由表达 " + data.nSpeech + " 条（有效测评 " + data.nValid + " 条）。", 28, 600);
     const url = src.toDataURL("image/png");
     const a = document.createElement("a");
     a.href = url; a.download = "软包装外贸英语-口语雷达.png";

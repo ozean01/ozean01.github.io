@@ -61,10 +61,11 @@
     /* 特殊疑问句（what/why/how…）句尾下降；一般疑问句（Can/Could/Do/Is…）句尾上升。
        别把 Can/Could/Do 当疑问词——它们是助动词，这类问句恰恰要上升。 */
     const isWh = /^(what|when|where|who|whom|whose|why|how|which)\b/i.test(t);
+    const toneNote = "（只给方向，没测你的实际音高；要测音高看「📈 声学统计」折叠项）";
     let tone;
-    if (isQ && isWh) tone = { dir: "fall", msg: "特殊疑问句（What / Why / How…）：句尾**下降** ↘。" };
-    else if (isQ) tone = { dir: "rise", msg: "一般疑问句（Can / Could / Do…）：句尾**上升** ↗，让客户听出你在问。" };
-    else tone = { dir: "fall", msg: "陈述句：句尾**下降** ↘，最后两三个词别往上飘，否则听起来像不确定。" };
+    if (isQ && isWh) tone = { dir: "fall", msg: "特殊疑问句（What / Why / How…）：句尾**下降** ↘" + toneNote };
+    else if (isQ) tone = { dir: "rise", msg: "一般疑问句（Can / Could / Do…）：句尾**上升** ↗，让客户听出你在问。" + toneNote };
+    else tone = { dir: "fall", msg: "陈述句：句尾**下降** ↘，最后两三个词别往上飘，否则听起来像不确定。" + toneNote };
     /* 意群：句中逗号/and/but/so 处可停半拍 */
     const chunkMarks = [];
     String(text || "").split(/,/).forEach(function (seg) { if (seg.trim()) chunkMarks.push(seg.trim()); });

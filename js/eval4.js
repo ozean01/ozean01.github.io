@@ -801,12 +801,12 @@
       }, function (err) {
         rec.close();
         toast("Azure 评测失败：" + (err && err.message || "未知"));
-        if (out) { out.hidden = false; out.innerHTML = '<p class="sop-warn">评测失败，请确认 Key/Region 正确、已联网、已允许麦克风权限。</p>'; }
+        if (out) { out.hidden = false; out.innerHTML = '<p class="sop-warn">评测失败，请确认 Key/Region 正确、已联网、已允许麦克风权限。</p>' + disclosureHtml(); }
       });
     }).catch(function (e) {
       toast("加载 Azure SDK 失败：" + e.message);
       /* P0-04：不再指引用户去放一个"前端从未随站发布"的 vendor 文件（那条路只会 404）。 */
-      if (out) { out.hidden = false; out.innerHTML = '<p class="sop-warn">' + esc((e && e.message) || "Azure Speech SDK 加载失败") + '<br>请检查网络后重试；也可改用「🎯 跟读评测」或「🔬 音素诊断」。</p>'; }
+      if (out) { out.hidden = false; out.innerHTML = '<p class="sop-warn">' + esc((e && e.message) || "Azure Speech SDK 加载失败") + '<br>请检查网络后重试；也可改用「🎯 跟读评测」或「🔬 音素诊断」。</p>' + disclosureHtml(); }
     });
   }
 
@@ -1525,7 +1525,8 @@
       }).catch(function (e) {
         paint(offlineHtml(view, wc, tips, an) +
           '<div class="sop-warn">' + label + ' 音素级评测这次没成功：' + esc((e && e.message) || e) +
-          "。上面的离线判定仍然有效；" + hint + "</div>");
+          "。上面的离线判定仍然有效（仅声学参考，音素级需在线）；" + hint + "</div>" +
+          disclosureHtml());
         return { ok: true, engine: "offline", error: String((e && e.message) || e), wc: wc, tips: tips, an: an };
       });
     }).catch(function (e) {
