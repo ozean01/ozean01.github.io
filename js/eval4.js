@@ -1457,6 +1457,7 @@
      opts = { text, url, container, asrSupported }
      返回 Promise<{ ok, engine:'azure'|'offline', az?, wc?, tips?, an? }> */
   function shadowAssess(opts) {
+    /* E-9：attempted=想用的在线引擎(没配则 null)，used=实际出分引擎(失败回退 offline)，error 仅失败时有。 */
     opts = opts || {};
     const box = opts.container;
     const text = String(opts.text || "").trim();
@@ -1508,7 +1509,7 @@
       const canOnline = !d ? false : (eng === "xfyun" ? hasXfyun() : eng === "azure" ? hasAzurePA() : false);
       if (!canOnline) {
         paint(offlineHtml(view, wc, tips, an));
-        return { ok: true, engine: "offline", wc: wc, tips: tips, an: an };
+        return { ok: true, engine: "offline", engineAttempted: null, engineUsed: "offline", wc: wc, tips: tips, an: an };
       }
       const label = engineLabel(eng);
       const hint = eng === "xfyun"
@@ -1521,13 +1522,13 @@
           ((wc || (tips && tips.risks.length))
             ? '<details class="sd-more"><summary>🔍 离线判定与风险词（参考）</summary>' + offlineHtml(view, wc, tips, an) + "</details>"
             : ""));
-        return { ok: true, engine: eng, az: az, wc: wc, tips: tips, an: an };
+        return { ok: true, engine: eng, engineAttempted: eng, engineUsed: eng, az: az, wc: wc, tips: tips, an: an };
       }).catch(function (e) {
         paint(offlineHtml(view, wc, tips, an) +
           '<div class="sop-warn">' + label + ' 音素级评测这次没成功：' + esc((e && e.message) || e) +
           "。上面的离线判定仍然有效（仅声学参考，音素级需在线）；" + hint + "</div>" +
           disclosureHtml());
-        return { ok: true, engine: "offline", error: String((e && e.message) || e), wc: wc, tips: tips, an: an };
+        return { ok: true, engine: "offline", engineAttempted: eng, engineUsed: "offline", error: String((e && e.message) || e), wc: wc, tips: tips, an: an };
       });
     }).catch(function (e) {
       box.innerHTML = '<div class="sop-warn">录音解码失败，无法做逐词判定：' + esc((e && e.message) || e) +

@@ -90,6 +90,20 @@ check("解析器丢弃答案越界/选项为空/非对象的坏题",
 check("解析器截断到想要的题数（want=5）", P('{"questions":[' + [0, 1, 2, 3, 4, 5, 6].map(function (i) { return '{"prompt":"p' + i + '","options":["a","b"],"answer":0}'; }).join(",") + ']}', 5).length === 5);
 check("非 JSON 返回空数组（不抛错）", P("sorry, I cannot", 10).length === 0);
 
+/* E-10：同根词互斥——派生词不能同时当答案与干扰项 */
+const S = win.QuizAI._t.sameStem;
+check("E-10 sameStem 已导出", typeof S === "function" && typeof win.QuizAI._t.stemOf === "function");
+check("E-10 同根命中：valid/validity、laminate/lamination、comply/compliance",
+  S("valid", "validity") && S("laminate", "lamination") && S("comply", "compliance"));
+check("E-10 大小写不干扰同根判定", S("Validity", "VALID"));
+check("E-10 保守：不同根不误判（film/liling、price/lead、gusset/pouch）",
+  !S("film", "filing") && !S("price", "lead") && !S("gusset", "pouch"));
+check("E-10 解析器丢弃「答案与干扰项同根」的题（valid/validity 不能同题）",
+  P('{"questions":[{"type":"en2cn","prompt":"p","options":["valid","validity","pouch","gusset"],"answer":0,"explain":"e"},' +
+    '{"type":"en2cn","prompt":"ok","options":["valid","pouch","gusset","film"],"answer":0,"explain":"e"}]}', 10).length === 1);
+check("E-10 解析器丢弃「两个干扰项彼此同根」的题",
+  P('{"questions":[{"prompt":"p","options":["pouch","laminate","lamination","film"],"answer":0,"explain":"e"}]}', 10).length === 0);
+
 /* ---------- ② 本周上下文拼装 ---------- */
 const ctx = win.QuizAI._t.weekContext();
 check("本周上下文含已学单元标题/词条/例句", ctx.indexOf("# UNIT 1") !== -1 && ctx.indexOf("inquiry | 询盘") !== -1 && ctx.indexOf("Thank you for your inquiry.") !== -1);

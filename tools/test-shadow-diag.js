@@ -210,9 +210,43 @@ function runShadow(text, azureOn) {
     azRun.html.indexOf("20") >= 0 && /az-p bad/.test(azRun.html));
   ok("同一份录音：整个过程没有调用 Player.recognize（不用读第二遍）", recognizeCalls === 0, "recognize 调用 " + recognizeCalls + " 次");
 
+  /* E-9：结局字段区分「没配 Key」与「配了 Key 但在线失败」——单看 engine 都是 offline */
+  ok("E-9 在线成功：attempted=azure / used=azure / 无 error",
+    azRun.r.engineAttempted === "azure" && azRun.r.engineUsed === "azure" && !azRun.r.error,
+    JSON.stringify({ a: azRun.r.engineAttempted, u: azRun.r.engineUsed, e: azRun.r.error }));
+
   /* ③-b 没配 Azure：不许出现音素分，必须给可行路径 */
   const offRun = await runShadow("thickness", false);
   ok("没配 Azure → 引擎走 offline", offRun.r.engine === "offline", offRun.r.engine);
+  ok("E-9 没配 Key：attempted=null / used=offline（根本没打算走在线）",
+    offRun.r.engineAttempted === null && offRun.r.engineUsed === "offline" && !offRun.r.error,
+    JSON.stringify({ a: offRun.r.engineAttempted, u: offRun.r.engineUsed, e: offRun.r.error }));
+
+  /* ③-b2 配了 Azure 但在线解析失败：engine 仍=offline，但 attempted=azure 且带 error */
+  await (function () {
+    progress.azureKey = "fake-key"; progress.azureRegion = "eastasia";
+    E._diag._reset();
+    const badSDK = Object.assign({}, fakeSDK, {
+      SpeechRecognizer: function () {
+        this.recognizeOnceAsync = function (onOk) {
+          onOk({ properties: { getProperty: () => "{bad json" } });  /* 触发 azureFromPcm 的解析失败 → reject */
+        };
+        this.close = function () {};
+      }
+    });
+    global.window.SpeechSDK = badSDK;
+    const box = { hidden: true, innerHTML: "" };
+    boxes.shadowDiag = box;
+    return E.shadowAssess({ text: "thickness", url: "blob:fake", container: box }).then((r) => {
+      ok("E-9 在线失败：engine=offline 但 attempted=azure / used=offline / 带 error（区别于没配 Key）",
+        r.engine === "offline" && r.engineAttempted === "azure" && r.engineUsed === "offline" && !!r.error,
+        JSON.stringify({ e: r.engine, a: r.engineAttempted, u: r.engineUsed, err: r.error }));
+      ok("E-9 在线失败：结果页接披露出口（data-ai-disclosure）",
+        /data-ai-disclosure/.test(box.innerHTML));
+      /* 还原 SDK 供后续纯函数测试 */
+      global.window.SpeechSDK = fakeSDK;
+    });
+  })();
   ok("没配 Azure → 不出现 Azure 音素分表（不给假分）", offRun.html.indexOf("az-scores") < 0);
   ok("没配 Azure → 明确给出开启路径（在线评测引擎 / wav2vec2）",
     /在线评测引擎|Azure|讯飞/.test(offRun.html) && /wav2vec2|音素级深度诊断/.test(offRun.html));

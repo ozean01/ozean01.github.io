@@ -29,6 +29,19 @@
     return prev[n];
   }
 
+  /* E-10：同根词互斥（valid/validity 同题则两个都对）。只剥常见后缀且词干≥4，宁漏勿错。 */
+  const DERIV_RE = /(ation|ition|ities|ity|ment|ness|ance|ence|able|ible|tion|sion|ive|ous|ing|ed|es|er|or|al|ly|y|s)$/;
+  function stemOf(w) {
+    const s = String(w == null ? "" : w).toLowerCase().replace(/[^a-z]/g, "");
+    const m = s.match(DERIV_RE);
+    return (m && s.length - m[0].length >= 4) ? s.slice(0, -m[0].length) : s;
+  }
+  function sameStem(a, b) {
+    const sa = stemOf(a), sb = stemOf(b), lo = Math.min(sa.length, sb.length);
+    if (sa.length >= 4 && sa === sb) return true;
+    return lo >= 4 && sa.slice(0, lo) === sb.slice(0, lo);
+  }
+
   /* 同词性 + 同频段优先，其次同频段，再随机；避开与答案编辑距离过近的词。
      items 为 { label, pos, lvl }；答案本身不参与。 */
   function pickDistractors(items, answer, n) {
@@ -44,6 +57,7 @@
     const cands = items.filter(function (it) {
       if (it.label === answer) return false;
       if (editDist(it.label, answer) <= 1) return false;
+      if (sameStem(it.label, answer)) return false;   /* E-10：同根词不做干扰项 */
       return true;
     });
     /* 先按相似度分层，层内再随机，取前 n */
@@ -285,6 +299,7 @@
       "- Every question and its correct answer must be grounded in CONTEXT; never test a fact that is not in CONTEXT.",
       "- Never invent regulation numbers, limit values, standard numbers, prices, HS codes, Incoterms liability splits or curing/sealing figures. If CONTEXT contains such a figure, quote it verbatim and add 「请人工核对」 in the explanation.",
       "- Exactly 4 options and exactly one correct answer; distractors must be plausible but wrong; no 'all of the above'.",
+      "- Options must be mutually exclusive and not share the same word stem: never put two forms of one word in the same question (e.g. 'valid' with 'validity', 'laminate' with 'lamination', 'comply' with 'compliance') — learners cannot tell which is the intended answer.",
       "- explain: 1-2 short Chinese sentences that quote the CONTEXT wording the answer is based on.",
       "- Use the English exactly as written in CONTEXT (do not silently fix spelling or terminology).",
       "Output ONLY compact JSON (no markdown fence, no commentary):",
@@ -309,9 +324,15 @@
     var arr = Array.isArray(obj) ? obj : (obj.questions || obj.items || []);
     if (!Array.isArray(arr)) return [];
     return arr.filter(function (q) {
-      return q && typeof q.prompt === "string" && q.prompt && Array.isArray(q.options) &&
+      if (!(q && typeof q.prompt === "string" && q.prompt && Array.isArray(q.options) &&
         q.options.length >= 2 && q.options.length <= 4 &&
-        typeof q.answer === "number" && q.answer >= 0 && q.answer < q.options.length;
+        typeof q.answer === "number" && q.answer >= 0 && q.answer < q.options.length)) return false;
+      /* E-10：选项里出现同根词（valid / validity）会让「哪个对」失真，整题丢弃而不是挑一个。 */
+      const opts = q.options.map(String);
+      for (let i = 0; i < opts.length; i++) {
+        for (let j = i + 1; j < opts.length; j++) if (sameStem(opts[i], opts[j])) return false;
+      }
+      return true;
     }).slice(0, want || 10).map(function (q) {
       return {
         type: q.type || "", prompt: q.prompt, sub: q.sub || "",
@@ -467,5 +488,5 @@
   }
 
   /* 供 Node 门禁测试：纯函数（解析与题目校验）不依赖 DOM */
-  window.QuizAI = { mount: aiqMount, start: aiqStart, _t: { parse: aiqParse, weekContext: aiqWeekContext } };
+  window.QuizAI = { mount: aiqMount, start: aiqStart, _t: { parse: aiqParse, weekContext: aiqWeekContext, sameStem: sameStem, stemOf: stemOf } };
 })();

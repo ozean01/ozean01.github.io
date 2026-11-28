@@ -11,7 +11,20 @@
      iOS 配额吃紧时外壳可能被连带淘汰。
    更新流程：改动文件后把 CACHE 版本号 +1；新 SW 安装完成会通知页面弹「有新版本」。 */
 
-const CACHE = "fte-v164";   /* ★ v1.44.0 提示词科学化批（2026-11-28，check-prompt-v2.md 驱动）：
+const CACHE = "fte-v165";   /* ★ v1.44.1 评测结局与出题质量批（2026-11-28，评估 P2 独立发现 E-9/E-10）：
+                              恢复此前叫停的评估任务，从 P2 清单落两项（E-11 关掉、E-8 待真人录音数据）：
+                              · E-9 js/eval4.js：shadowAssess 返回值加 engineAttempted / engineUsed，
+                                与既有 engine / error 合起来才能区分「没配 Key 走离线」与「配了 Key 但在线失败」
+                                （单看 engine 都是 offline）。调用方 app.js 忽略返回值 → 纯字段扩展，安全。
+                                门禁 test-shadow-diag 补 4 条（在线成功 / 没配 Key / 在线失败带 error + 披露出口），35→39。
+                              · E-10 js/quiz.js：加同根词互斥——stemOf/sameStem（保守词干：只剥常见派生后缀、
+                                词干≥4，避免 film/filing 误并）；pickDistractors 与 AI 周测 aiqParse 都过滤同根选项，
+                                aiqSystem prompt 加「选项不得同根」规则。门禁 test-p20 补 6 条，纯函数正负例 + 解析丢弃。
+                              减负：压缩本批新增注释 + 后缀数组改单正则，gzTotal 回落到 902106B（余 38B），未抬上限。
+                              门禁：test-shadow-diag 39/39、test-p20 全绿、test-all exit 0。
+                              PRECACHE 清单与指纹不变（仍 69 条），按纪律升 CACHE fte-v164 → fte-v165。
+
+                              —— 上一批：v1.44.0 提示词科学化批（2026-11-28，check-prompt-v2.md 驱动）：
                               按「先完善提示词 → 再执行检查」口径，把面向用户的措辞逐条打分
                               （可验证 / 不夸大 / 接披露出口），落 14 条优化（C-1~C-14）。
                               · js/radar.js：「能力证据」栏目保留（test-boot 锚点），但补「练习反馈口径」
