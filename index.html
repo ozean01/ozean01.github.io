@@ -276,6 +276,13 @@
       <p class="field-note">只隐藏<b>与英文并排的译文</b>：词条中文释义与例句译文 / 对话中文台词 / 字幕中文轨 / SOP 中文 / 场景急救中文 / 真实来信注释 / 易错点例句译文 / AI 对练话题中文。<br>下面这些地方<b>刻意不隐藏</b>——它们是判分依据或答案面：单词卡背面的释义、测验题干与选项、易错点的正确说法、AI 对话里你主动点的「翻译」、四维实战参考句的中文。<br>右下角浮标点一下即<b>临时显示中文</b>（换页自动收回全英，不改变本偏好）。字幕页另有自己的四档位（全部 / 英语 / 隐藏 / 中文），两者互不冲突。</p>
     </div>
     <div class="field">
+      <label>💾 跟读后自动保存录音（真人校准用，默认关）</label>
+      <label class="step-toggle" title="打开后，每次跟读诊断跑完会自动把这份录音存成 WAV 到浏览器下载目录（文件名带词），用于音节切分参数校准">
+        <input type="checkbox" id="setAutoSaveRec"> 打开后每次跟读完自动下载 WAV（平时建议关，校准时再开）
+      </label>
+      <p class="field-note">仅在你录 E-8 校准那批高危词（thickness / scale-up / solvent-based / lead / film 等）时打开：每次跟读完自动把录音存成 WAV 到下载目录，攒够 10 条放进仓库 <code>docs/audio-calibration/</code> 即可校准 18%/60ms 切分参数。平时练跟读<b>保持关闭</b>，避免下载目录堆满文件。<br>若浏览器拦截了自动下载，可在跟读结果区手动点「💾 保存这份录音」。</p>
+    </div>
+    <div class="field">
       <label>默认朗读语速：<b id="setRateVal">1.0×</b></label>
       <div class="rate-wrap">
         <span>0.5×</span>

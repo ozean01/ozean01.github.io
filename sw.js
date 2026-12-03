@@ -11,7 +11,15 @@
      iOS 配额吃紧时外壳可能被连带淘汰。
    更新流程：改动文件后把 CACHE 版本号 +1；新 SW 安装完成会通知页面弹「有新版本」。 */
 
-const CACHE = "fte-v167";   /* ★ v1.44.3 跟读录音保存（E-8 真人校准工具）：js/player.js 加 Player.saveWav
+const CACHE = "fte-v168";   /* ★ v1.44.4 跟读后自动保存录音开关（E-8 真人校准）：
+                              设置弹窗加「💾 跟读后自动保存录音」勾选（id=setAutoSaveRec，默认关），偏好写进 progress.autoSaveRec
+                              （已登记键 fte-progress-v1，进备份，不新增键）；report() 诊断跑完后若开关开且 State.shadowUrl
+                              存在则自动 Player.saveWav 下载 WAV，失败静默（浏览器可能拦自动下载，结果区手动「💾 保存」兜底）。
+                              减负：app.js 再压 4 段已归档历史注释（P1-5 快照/P3 对话台词入池/单元完成口径/P28 搜索/P1-3），
+                              gzTotal 回落 902431→902076、app.js 回落 114.14→113.23KiB，未抬上限。
+                              PRECACHE 清单与指纹不变（69 条），CACHE fte-v167 → fte-v168。
+
+                              —— 上一批：v1.44.3 跟读录音保存（E-8 真人校准工具）：js/player.js 加 Player.saveWav
                               （把跟读录音导出 16-bit WAV 下载，文件名带词），js/app.js 跟读流程加「💾 保存这份录音」
                               按钮 + shadowSaveRec 处理器 + data-action="shadow-save-rec" 委托。E-8 真人校准的前置
                               工具：用户用站点跟读 10+ 条高危词（thickness/scale-up/solvent-based/lead/film 等），

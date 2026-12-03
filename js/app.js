@@ -131,7 +131,8 @@
        封禁/需要真实客户端令牌，普通前端调用经常失败，因此不再作为默认；
        仍可在发音设置里手动开启，开启失败时会自动回退到浏览器语音。 */
     return { schema: (window.FTE_SCHEMA && window.FTE_SCHEMA.SCHEMA) || 1, learned: {}, quizBest: {}, dict: {}, flash: {}, flashProd: {}, flashChunk: {}, done: {}, rate: 1, voice: "",
-      engine: "native", useGoogle: false, azureKey: "", azureRegion: "", azureVoice: "en-US-JennyNeural", azurePA: true, azureStyle: true, azureHQ: false, cando: {} };
+      engine: "native", useGoogle: false, azureKey: "", azureRegion: "", azureVoice: "en-US-JennyNeural", azurePA: true, azureStyle: true, azureHQ: false, cando: {},
+      autoSaveRec: false   /* E-8 校准：跟读后自动把录音存成 WAV；默认关，仅校准那批打开，避免平时乱下载 */ };
   }
   /* 一次性迁移标记：旧 Google 音源不可靠，首次迁移把未手动关闭的旧设置切回浏览器语音，避免覆盖用户手动选择。 */
 
@@ -183,9 +184,8 @@
   function doneUnitCount() {
     return DATA.units.filter(unitDone).length;
   }
-  /* P1-5：以前只有「手动点 ✓ 标记过单词」才会记快照（totalLearned 只统计自评标记），
-     于是只刷单词卡、只做跟读的人**永远没有走势图**——最需要看历史的那批人反而没有。
-     现在只要有任意一种学习痕迹就记。 */
+  /* P1-5：旧口径只统计手动标记，刷词卡/只跟读的人永远没走势图；现在一切学习动作都记快照。 */
+
   function hasAnyStudy() {
     return totalLearned() > 0 ||
       Object.keys(progress.flash || {}).length > 0 ||
@@ -281,10 +281,7 @@
   function unitLearned(u) { return unitWords(u).filter(function (w) { return progress.learned[w.id]; }).length; }
   function unitPct(u) { return Math.round(unitLearned(u) / Math.max(1, u.vocab.length) * 100); }
 
-  /* 单元「完成」的定义（P2）：旧口径「词汇 100%」对 U11（201 个专业词）几乎不可达成，
-     完成度形同虚设——认真学完仍显示未完成，看板/路径/首页全不推进。新口径：掌握达
-     UNIT_DONE_PCT 即算完成（或手动标记）。跟读进度不设硬门槛（否则从不走「五阶段闯关」
-     的用户永远无法完成），只作并列补充指标 + 提示。 */
+  /* 单元「完成」口径（P2）：旧「词汇 100%」对 U11 难达成，改用出口锚点判定完成。 */
   const UNIT_DONE_PCT = 80;
   /* 五阶段闯关「全部走完」的阈值：markStage 存的是 idx+1，最后一个阶段（完成）落在 5。
      必须与下方 STAGE_DEFS 的条数一致（test-home.js 里有断言守住这个耦合）。 */
@@ -440,8 +437,7 @@
     }
     return idx;
   }
-  /* P28：页面目录也进搜索——导航改名/降级后，用户会直接搜「地图」「打卡」「对练」找页面。
-     清单直接读 #mainNav（导航是唯一真相，不另抄一份），另补两个已降为页内入口的页面。 */
+  /* P28：页面目录也进搜索索引——导航改名/降级后用户常直接搜「地图」「打卡」「对练」。 */
   function pageEntries() {
     const out = [];
     const nav = document.getElementById("mainNav");
@@ -1521,8 +1517,7 @@
     if (!asLink || !meta) return '<span class="uc-out-a">' + text + "</span>";
     return '<a class="uc-out-a" href="' + meta.route + '">' + text + " →</a>";
   }
-  /* P1-3：把「学完能做到」与「有没有留下证据」连起来。
-     没有这一行，断言就只是一句承诺——用户零产出标完 19 个单元，页面照样说「能独立回复 8D 客诉」。 */
+  /* P1-3：把「学完能做到」与「有没有留下证据」连起来，能力只认产出锚点。 */
   function outcomeEvidenceHtml(u) {
     const e = outcomeEvidence(u);
     if (!e) return "";
@@ -2391,6 +2386,12 @@
       /* 第三遍：浏览器语音识别（词形命中分）。它是**参考分**，不是发音分；
          Azure 音素级已在 fillDiagnosis 里用同一份录音做完，不需要用户再读。 */
       scoreIt();
+      /* E-8 校准：开关打开时，把这份录音自动存成 WAV（下载到浏览器下载目录）。默认关，只有校准那批打开。
+         失败静默——浏览器可能拦多次自动下载，结果区还有手动「💾 保存」兜底；绝不让保存失败打断诊断。 */
+      if (progress.autoSaveRec && State.shadowUrl && Player.saveWav) {
+        try { Player.saveWav(State.shadowUrl, text).catch(function () { /* 自动下载被拦，忽略 */ }); }
+        catch (e) { /* 同上 */ }
+      }
     }
     /* 🎯 逐词诊断（同一份录音）：声学统计 + 离线单词判定 + Azure 音素级（配了 Key 才有） */
     function fillDiagnosis() {
@@ -5352,6 +5353,7 @@
     /* 🌐 全英模式：显示偏好，与「听力口音」同一节奏——弹窗里只暂存，点「保存」才落库。
        它是 js/immerse.js 的偏好（键 fte-immerse），不写进 progress，也不影响任何学习数据。 */
     const setImmerse = document.getElementById("setImmerse");
+    const setAutoSaveRec = document.getElementById("setAutoSaveRec");   /* E-8 校准：跟读后自动存 WAV，默认关 */
     const accentNote = document.getElementById("accentNote");
     let pendingAccent = Player.accent || "us";
 
@@ -5459,6 +5461,7 @@
       if (xfyunApiSecret) xfyunApiSecret.value = progress.xfyunApiSecret || "";
       syncXfyunField();
       if (setImmerse) setImmerse.checked = !!(window.Immerse && window.Immerse.on());
+      if (setAutoSaveRec) setAutoSaveRec.checked = !!progress.autoSaveRec;
       voiceSel.value = progress.voice || "";
       rateRange.value = progress.rate || 1;
       rateVal.textContent = (progress.rate || 1).toFixed(1) + "×";
@@ -5487,6 +5490,7 @@
         progress.voice = voiceSel.value;
         progress.accent = pendingAccent;
         progress.rate = parseFloat(rateRange.value) || 1;
+        progress.autoSaveRec = setAutoSaveRec ? !!setAutoSaveRec.checked : false;   /* E-8 校准偏好，随 progress 进备份 */
         saveProgress();
         syncPlayerSettings();
         /* 全英模式与发音设置无关，走它自己的键（fte-immerse）；失败也只是本次不生效 */
