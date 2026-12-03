@@ -23,22 +23,27 @@
     return String(text || "").toLowerCase()
       .replace(/[^a-z0-9'\- ]/g, " ").split(/\s+/).filter(Boolean);
   }
+   /* E-5 连字符归一：句子里 scale up 与词库 scale-up 视为同一词。匹配前把连字符（含 Unicode 变体）统一成空格再比；展示 word 字段仍用词库原样。 */
+   function normHyphen(s) {
+     return String(s == null ? '' : s).replace(/[-\u2010-\u2011\u2013\u2015]/g, ' ');
+   }
   /* 高危音命中：用 HIGH_RISK 的 pick 词与音素符号。返回命中列表
      [{ word, phoneme, sym, name, risk, tip, soundLike, item }]，按出现顺序、去重。 */
   function sentenceRisks(text) {
-    const words = tokenizeSentence(text);
+    const words = tokenizeSentence(text).map(normHyphen);
     const joined = " " + words.join(" ") + " ";
     const out = [];
     const seen = {};
     HIGH_RISK.forEach(function (g) {
       (g.pick || []).forEach(function (phrase) {
-        const p = String(phrase).toLowerCase();
+        const raw = String(phrase).toLowerCase();
+        const p = normHyphen(raw);
         if (!p) return;
         /* 短语按整串匹配；单词按词边界匹配（避免 valid 命中 validity 之外的东西） */
         const hit = p.indexOf(" ") >= 0 ? (joined.indexOf(" " + p + " ") >= 0)
           : (new RegExp("(^|\\s)" + p.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "(\\s|$)")).test(joined);
-        if (!hit || seen[p]) return;
-        seen[p] = true;
+        if (!hit || seen[raw]) return;
+        seen[raw] = true;
         const kw = findWord(phrase);
         out.push({
           word: kw ? kw.w : phrase,
@@ -85,11 +90,6 @@
   /* ---------------- 音素表 ----------------
      口径：美式通用口音（General American），与站内 IPA 规范一致（e 而非 ɛ、ɡ U+0261、无 ɝ/ɚ）。
      tip 为教学近似描述，用来「知道舌头往哪放」，不等于声学定义。 */
-  /* P1-B（S05 · C1/C2/C4）：只有下面三条的**教学文案**被改写，音素条目数与音标数据一字未动——
-       · /ɪ/（S05 引 phonemes.js:29）—— 与 listen.js 的 /ɪ/ vs /iː/ 统一为「两个不同的音，不是长短」（音质/松紧优先，时长为伴随特征）
-       · /ŋ/（S05 引 phonemes.js:68）—— 「词尾不要拖出 /ɡ/」收窄为条件规则，并补词中 /ŋɡ/ 的反例（longer / stronger / finger / language）
-       · /r/（S05 引 phonemes.js:70）—— 补 bunched 舌形（舌尖上卷不是唯一正确舌形）
-     HIGH_RISK 区块里同类文案（/r/、/ŋ/ 两组）按同一口径改写，避免站内自相矛盾。 */
   const PHONEMES = [
     /* ---- 单元音 ---- */
     { ipa: "iː", type: "vowel", zh: "长音「衣」", tip: "舌前部抬高接近硬腭，嘴角向两侧展开，肌肉紧张，比 /ɪ/ 更长更紧。", contrast: ["ɪ"] },

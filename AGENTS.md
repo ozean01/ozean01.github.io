@@ -10,6 +10,7 @@
 19 个课程单元 / 1000 词 / 174 短语 / 47 段对话 + 27 步外贸实操 SOP + AI 对练。
 产物就是 `index.html` + `js/` + `css/`，`python -m http.server 8000` 或 GitHub Pages / Cloudflare Pages 即可跑；
 PWA 离线可用（`sw.js` 手写 sw，无 Workbox）。
+- 本项目任务默认在当前工作线内完成，不要转派给“软包装外贸网站” Bot；只有用户明确要求跨 Bot 时才协调。
 
 **先跑一次基线**（在仓库根目录）：
 
@@ -44,7 +45,7 @@ node tools/prepush-check.js   # 发布前：工作区干净 + CACHE 已升版 + 
 | `sw.js` | PRECACHE 清单 + `CACHE` 版本号（改动预缓存文件必须 +1） |
 | `tools/` | 全部门禁（`test-*.js` / `audit-*.js` / `check-*.js`）与 `test-all.js` |
 | `docs/` | 性能基线、可用性脚本、复听评估等记录 |
-- **推送/发布**：放行后先打 tag 再推 `main` 与 tags，`git ls-remote` 核对远端指向；本机 git/gh 凭据可能已失效，失效时向用户要 token，经临时凭据文件使用、用后立即删除，绝不打印或写入仓库。
+- **推送/发布**：放行后先打 tag 再推 `main` 与 tags，`git ls-remote` 核对远端指向；超时/后台化的命令先核对实际退出与输出，不要误报 403 或凭据失效；只有确认认证失败才向用户要 token，经临时凭据文件使用、用后立即删除，绝不打印或写入仓库。
 
 ## 4. 典型任务清单
 

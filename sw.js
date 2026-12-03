@@ -11,7 +11,13 @@
      iOS 配额吃紧时外壳可能被连带淘汰。
    更新流程：改动文件后把 CACHE 版本号 +1；新 SW 安装完成会通知页面弹「有新版本」。 */
 
-const CACHE = "fte-v165";   /* ★ v1.44.1 评测结局与出题质量批（2026-11-28，评估 P2 独立发现 E-9/E-10）：
+const CACHE = "fte-v166";   /* ★ v1.44.2 句风险词连字符归一批（2026-12-03，评估 E-5）：
+                              phonemes.js 的 sentenceRisks 匹配前把连字符归一为空格，
+                              句子里 `scale up` / `solvent based` 也能命中词库的 `scale-up` /
+                              `solvent-based`；同时给 phonemes.js 减负（删一段历史注释）保预算。
+                              PRECACHE 清单与指纹不变（仍 69 条），按纪律升 CACHE fte-v165 → fte-v166。
+                              （下行起为历史批注）
+                              ★ v1.44.1 评测结局与出题质量批（2026-11-28，评估 P2 独立发现 E-9/E-10）：
                               恢复此前叫停的评估任务，从 P2 清单落两项（E-11 关掉、E-8 待真人录音数据）：
                               · E-9 js/eval4.js：shadowAssess 返回值加 engineAttempted / engineUsed，
                                 与既有 engine / error 合起来才能区分「没配 Key 走离线」与「配了 Key 但在线失败」

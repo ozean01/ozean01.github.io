@@ -119,6 +119,12 @@ ok("供应链句子命中 thickness / peel strength / film", ["thickness", "peel
 ok("风险项带「正确读法」（音标 + 口型要点 + 会出什么事）",
   tip3.risks.every((r) => r.tip && r.risk) && tip3.risks.some((r) => /^\/.*\/$/.test(r.ipa)));
 ok("风险项来自站内词库（音标不是猜拼写出来的）", tip3.risks.some((r) => r.word === "thickness" && r.ipa.indexOf("θ") >= 0));
+/* E-5 连字符归一：句子里无连字符写法（scale up / solvent based）也要命中词库的连字符词（scale-up / solvent-based） */
+const tipHy = P.sentenceTips("We will plan the scale up and check the solvent based adhesive spec.");
+ok("无连字符 scale up 命中词库 scale-up（连字符归一）",
+  tipHy.risks.some((r) => r.word === "scale-up"), tipHy.risks.map((r) => r.word).join(","));
+ok("无连字符 solvent based adhesive 命中词库 solvent-based adhesive（连字符归一）",
+  tipHy.risks.some((r) => r.word === "solvent-based adhesive"), tipHy.risks.map((r) => r.word).join(","));
 
 /* ---------------- ③ shadowAssess：同一份录音 + Azure 音素级 + 不给假分 ---------------- */
 console.log("\n=== ③ shadowAssess 编排（eval4.js）===");
