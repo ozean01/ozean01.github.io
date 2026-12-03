@@ -1233,5 +1233,44 @@
     });
   };
 
+  /* E-8 真人校准：把「跟读」录音导出为 16-bit WAV 下载（文件名带词）。录音是临时对象，会话内必须主动点「保存」才落盘。
+     复用 decodeMonoPcm 缓存，与波形/声学分析不重复解码。失败返 null。 */
+  Player.saveWav = function (url, baseName) {
+    return Player.decodeMonoPcm(url).then(function (d) {
+      if (!d) return null;
+      const pcm = d.pcm, sr = d.sr;
+      const n = pcm.length;
+      const buf = new ArrayBuffer(44 + n * 2);
+      const view = new DataView(buf);
+      const writeStr = function (off, s) { for (let i = 0; i < s.length; i++) view.setUint8(off + i, s.charCodeAt(i)); };
+      writeStr(0, "RIFF");
+      view.setUint32(4, 36 + n * 2, true);
+      writeStr(8, "WAVE");
+      writeStr(12, "fmt ");
+      view.setUint32(16, 16, true);        /* PCM fmt size */
+      view.setUint16(20, 1, true);          /* audio format 1 = PCM */
+      view.setUint16(22, 1, true);          /* 1 channel */
+      view.setUint32(24, sr, true);         /* sample rate */
+      view.setUint32(28, sr * 2, true);     /* byte rate = sr * bytesPerSample */
+      view.setUint16(32, 2, true);          /* block align */
+      view.setUint16(34, 16, true);         /* bits per sample */
+      writeStr(36, "data");
+      view.setUint32(40, n * 2, true);
+      for (let i = 0; i < n; i++) {
+        let s = Math.max(-1, Math.min(1, pcm[i]));
+        view.setInt16(44 + i * 2, s < 0 ? s * 0x8000 : s * 0x7fff, true);
+      }
+      const blob = new Blob([buf], { type: "audio/wav" });
+      const a = document.createElement("a");
+      const name = String(baseName || "recording").replace(/[\\/:*?"<>|]/g, "_") + ".wav";
+      a.href = URL.createObjectURL(blob);
+      a.download = name;
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(function () { URL.revokeObjectURL(a.href); if (a.parentNode) a.parentNode.removeChild(a); }, 1000);
+      return name;
+    });
+  };
+
   window.Player = Player;
 })();

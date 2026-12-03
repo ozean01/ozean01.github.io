@@ -133,8 +133,8 @@
     return { schema: (window.FTE_SCHEMA && window.FTE_SCHEMA.SCHEMA) || 1, learned: {}, quizBest: {}, dict: {}, flash: {}, flashProd: {}, flashChunk: {}, done: {}, rate: 1, voice: "",
       engine: "native", useGoogle: false, azureKey: "", azureRegion: "", azureVoice: "en-US-JennyNeural", azurePA: true, azureStyle: true, azureHQ: false, cando: {} };
   }
-  /* 一次性迁移标记：旧版本把在线 Google 音源当作默认，而该音源现已不可靠，
-     首次迁移时把未手动关闭过它的旧设置切回浏览器语音，避免后续覆盖用户手动选择。 */
+  /* 一次性迁移标记：旧 Google 音源不可靠，首次迁移把未手动关闭的旧设置切回浏览器语音，避免覆盖用户手动选择。 */
+
   const MIG_KEY = "fte-mig-google-default";
   function loadProgress() {
     try {
@@ -498,15 +498,8 @@
     if (el) el.textContent = "✅ " + totalLearned() + "/" + totals.words;
   }
 
-  /* ---------------- 合并页容器（P3）----------------
-     把原本各自独立、却属于同一条学习链或同一个认知对象的页面收进一个有层次的页。
-     设计要点：
-       · 被合并的**旧路由保留为别名**（见 MERGED_ALIAS），外部深链与书签不会失效；
-       · 合并页自身路由形如 #/<页>/<tab>，缺省落到第一个 tab；
-       · 各 tab 仍调用原模块自己的 render()，**不改动任何被合并模块的内部实现**——
-         容器只负责在外层套一个 tab 栏（模块 render 会整体替换 #app，故 tab 栏在其后插回）。
-     为何不直接删掉被合并的路由：静态站没有服务端重定向，#/listen 这类地址可能已被
-     分享出去或写进了别处的链接，删掉即 404。 */
+  /* 合并页容器（P3）：收同学习链/认知对象页面进一个有层次页；旧路由保留为别名避免深链 404；各 tab 调原模块 render()，容器只套 tab 栏。 */
+
   const MERGED_PAGES = {
     /* 课程：19 单元是内容，测起点是「该从哪学」的诊断。专家意见：自测产出就是「从第几单元
        开始」，保留一级会让「从哪开始」再次分叉（P0 治过的病）；它只用一次，故不做首个 tab。 */
@@ -2124,13 +2117,8 @@
     });
   }
 
-  /* 词级跟读评测（2026-10-11 真实使用反馈）。反馈原话：单词和句子只能听系统播放，需要能跟读
-     并评分来纠正发音。两条根因：① 跟读只在音素页/听说训练/四维实战，词汇表只有 🔊 与 ▶；
-     ② Chrome 识别走 Google 服务器国内不可达，即使有入口也出不来分。故把词级跟读补进词汇表，
-     识别走 Player.recognize（**推荐 Edge**：走 Azure 国内可达；Chrome 走 Google 通常不可达）。
-     诚实口径：这是 ASR 转写的**词形命中**参考分，不是声学发音评分；要发音分用四维实战的
-     「音素级评测」，练口型去「音素与辨音」。（2026-10-11~12 曾有的本机离线识别因小模型在行业
-     术语上错得太多已整体移除，见 README §6-8。） */
+  /* 词级跟读（2026-10-11 使用反馈）：补进词汇表；ASR 推荐 Edge（Azure 国内可达），是词形命中参考分非声学发音分；本机离线识别已移除（README §6-8）。 */
+
   function startWordShadow(id, el) {
     const w = wordById(id);
     if (!w) return;
@@ -2429,8 +2417,21 @@
       box2.innerHTML = '<div class="field-note">🎯 想要「逐词命中分」也可以：语音识别只能听实时麦克风，需要你<b>再读一遍</b>' +
         '（识别≠发音，这是参考分，不是发音分）。上面的逐词诊断已经用你刚才那份录音做完了。</div>' +
         '<button class="btn btn-soft btn-sm" data-action="shadow-asr-eval" data-text="' + esc(text) + '" data-rate="' + rate +
-        '">🎯 再读一遍并给词形命中分</button>' + shadowRetryBtns(text, rate);
+        '">🎯 再读一遍并给词形命中分</button>' +
+        '<button class="btn btn-soft btn-sm" data-action="shadow-save-rec" data-text="' + esc(text) + '" title="把这份录音存成 WAV 文件（16-bit 单声道），用于跟读切分参数真人校准">' +
+        '💾 保存这份录音（' + esc(text) + '.wav）</button>' +
+        shadowRetryBtns(text, rate);
     }
+    /* E-8 真人校准：把刚才这份跟读录音存成 WAV（16-bit 单声道，文件名带词），供 docs/audio-calibration 收集 ≥10 条后校准 18%/60ms。 */
+    function shadowSaveRec(el) {
+      const txt = String(el && el.getAttribute("data-text") || "").trim();
+      const url = State.shadowUrl;
+      if (!txt || !url) { toast("没有可保存的录音，请先点「🎤 跟读」录一遍"); return; }
+      Player.saveWav(url, txt).then(function (name) {
+        toast(name ? "💾 已保存 " + name + "（到浏览器下载目录）" : "保存失败，请重试");
+      });
+    }
+
     /* 用户点了「再读一遍并给词形命中分」才走识别（结果写回同一个 #shadowScore 容器） */
     function shadowAsrEval(el) {
       const box = el && el.closest ? el.closest(".shadow-out") : null;
@@ -2668,13 +2669,8 @@
       return;
     }
     if (s.idx >= s.queue.length) {
-      /* 队列为空要分两种情况，混在一起会撒谎（用户投诉的「文字与含义不符」）：
-         ① 这个牌型在该单元**本来就没有内容**（如单元里 0 条短语/骨架）→ 说清「没有可练的」；
-            旧版照样渲染「🎉 本单元已全部掌握 / 暂时没有需要复习的卡片了」，
-            把「没有内容」说成「你已掌握」，标题里还会出现空书名号「「」」；
-         ② 有卡、只是本轮没有到期卡（都练过且未到期）→ 走完成态（确实练完了）。
-         `hadCards` 由 startFlashSession 记录「选卡前池子里有没有内容」，是这两者的分水岭：
-         只看 queue.length 会把②也判成「没内容」，那是把这一轮的空说成这个单元的空。 */
+      /* 队列空分两种（旧版混在一起撒谎）：① 该牌型本就没内容 → 说「没有可练的」；② 有卡只是本轮没到期 → 走完成态。hadCards 是分水岭，只看 queue.length 会把②判成①。 */
+
       app.innerHTML = s.hadCards === false ? flashEmptyHtml(s) : flashDoneHtml(s);
       return;
     }
@@ -4158,6 +4154,7 @@
       /* v1.42.0：语音识别参考分改成**按钮触发**——它只能听实时麦克风，必须再读一遍；
          默认不再自动弹，避免把「再读一次」当成流程必需（用户反馈的直接来源）。 */
       case "shadow-asr-eval": shadowAsrEval(el); break;
+      case "shadow-save-rec": shadowSaveRec(el); break;
       /* 跟读闭环的收尾与重来：用户自己控制"我说完了"，并可就地再读一次看涨分 */
       case "shadow-stop": if (State.shadowStop) State.shadowStop(); break;
       case "shadow-retry": shadowRerun(el); break;
@@ -4694,13 +4691,8 @@
   }
   function coachCreditSecs() { coachAddSecs(1); }
 
-  /* 活跃日台账（P3）：旗舰路径也要记账。问题：progress.coachDays 的唯一写入点是 coachPersist()，
-     只被 #/coach 计时器调用，于是只走「今日」五步清单的核心用户热力图全空、徽章永不解锁。
-     修法（只加台账，不加功能/导航/路由/第 6 步）：activeDays = 日期→当日活跃分钟，写在
-     coachAddSecs()（全站时长唯一入口）；撤销打勾走 creditMin(-step.min) 到 0 时**必须删键**，
-     否则徽章按 Object.keys().length 会把被完全撤销的日子算成活跃日（假解锁）；首次运行用
-     coachDays ∪ studioDays 回填一次并落盘，老用户历史不丢、手动删掉的那天不会复活；
-     coachDays 保持原义，读取端优先 activeDays、缺失取较大值。 */
+  /* 活跃日台账（P3）：activeDays=日期→当日分钟，写 coachAddSecs（时长唯一入口）；撤销到 0 必须删键（防假解锁）；首次用 coachDays∪studioDays 回填。读优先 activeDays，缺失取较大值。 */
+
   function activeDaySet() {
     const p = progress;
     if (!p.activeDays) p.activeDays = {};

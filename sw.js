@@ -11,7 +11,16 @@
      iOS 配额吃紧时外壳可能被连带淘汰。
    更新流程：改动文件后把 CACHE 版本号 +1；新 SW 安装完成会通知页面弹「有新版本」。 */
 
-const CACHE = "fte-v166";   /* ★ v1.44.2 句风险词连字符归一批（2026-12-03，评估 E-5）：
+const CACHE = "fte-v167";   /* ★ v1.44.3 跟读录音保存（E-8 真人校准工具）：js/player.js 加 Player.saveWav
+                              （把跟读录音导出 16-bit WAV 下载，文件名带词），js/app.js 跟读流程加「💾 保存这份录音」
+                              按钮 + shadowSaveRec 处理器 + data-action="shadow-save-rec" 委托。E-8 真人校准的前置
+                              工具：用户用站点跟读 10+ 条高危词（thickness/scale-up/solvent-based/lead/film 等），
+                              每条点「保存」落到下载目录，再放进 docs/audio-calibration/，我据此校准 18%/60ms 切分参数。
+                              减负：app.js 压 5 段历史注释（合并页容器/词级跟读/活跃日台账/迁移标记/队列空两种），
+                              gzTotal 回落 902999→902144 内、app.js 回落 114.13→113.2KiB，未抬上限。
+                              PRECACHE 清单与指纹不变（仍 69 条），按纪律升 CACHE fte-v166 → fte-v167。
+
+                              —— 上一批：v1.44.2 句风险词连字符归一批（2026-12-03，评估 E-5）：
                               phonemes.js 的 sentenceRisks 匹配前把连字符归一为空格，
                               句子里 `scale up` / `solvent based` 也能命中词库的 `scale-up` /
                               `solvent-based`；同时给 phonemes.js 减负（删一段历史注释）保预算。
