@@ -16,7 +16,7 @@ PWA 离线可用（`sw.js` 手写 sw，无 Workbox）。
 
 ```bash
 node tools/test-all.js        # 全部门禁；必须 exit 0
-node tools/prepush-check.js   # 发布前：工作区干净 + CACHE 已升版 + 基线一致（会要求先提交）
+node tools/prepush-check.js   # 发布前：工作区干净 + 预缓存清单未变时 CACHE 不低于 HEAD 里的版本（清单变了才要求升版；纯文档/工具提交不升） + 基线一致（会要求先提交）
 ```
 
 ## 2. 五条铁律（改任何代码前先读）

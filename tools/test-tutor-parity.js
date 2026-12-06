@@ -121,5 +121,21 @@ check("无内联事件处理器", !/\son(click|change|input|submit|keydown|load|
 check("无内联 <script>", !/<script\b/i.test(src));
 check("场景入口不新增路由（没有新 hash 白名单/导航）", !/#\/scenario|#\/tutor-scene/.test(src));
 
+/* ---------- D. 口袋复盘卡：反推搭配 + 无提示抽查 ---------- */
+const pkSrc = "noise\nF1| we need 15 days -> our lead time is 15 days | 中文：交期\n" +
+  "F2| b -> c | 中文：d\nF3| e -> f | 中文：g\n" +
+  "P1| lead time | Our lead time is 15 days. | 中文：交期\nP2| x | y | 中文：z\nP3| m | n | 中文：o\n" +
+  "S1| A buyer asks about delivery.\nS2| B\nS3| C";
+const pk = T.parsePocket(pkSrc);
+check("口袋卡：F/P/S 九行按段归类、忽略噪声行", pk.fixes.length === 3 && pk.phrases.length === 3 && pk.starters.length === 3, JSON.stringify(pk));
+check("口袋卡：每段封顶 3 条（防模型刷屏）", T.parsePocket("F1|a\nF2|b\nF3|c\nF4|d").fixes.length === 3);
+check("口袋卡：纯文本三段齐全、可复制", /3 处修改[\s\S]*3 个可复用搭配[\s\S]*3 个明天开场/.test(T.pocketText(pk)));
+check("口袋卡：空输入不泄漏 undefined", T.pocketText(T.parsePocket("")).indexOf("undefined") === -1);
+check("口袋卡：提示词要求九行三段且带 FACT_GUARD", /F1\|/.test(src) && /S1\|/.test(src) && /skip textbook idioms and obscure slang/.test(src) && /\+ FACT_GUARD/.test(src));
+check("口袋卡：渲染点接披露出口", /function pocketHtml/.test(src) && /function pocketHtml[\s\S]*?aiDisclosureHtml\(\)/.test(src));
+check("口袋卡：按钮挂在今日错题卡片、抽查纯前端", /data-action="pocket-gen"/.test(src) && /case "pocket-quiz"/.test(src) && /case "pocket-reveal"/.test(src) && /data-action="pocket-quiz"/.test(src));
+const gp = src.slice(src.indexOf("function genPocket"), src.indexOf("function pocketHtml"));
+check("口袋卡：结果只存内存、不落盘、不新增存储键", gp.indexOf("setItem") === -1 && gp.indexOf("saveProgress") === -1 && /let pocket = null;/.test(src));
+
 console.log("\n" + (fail ? "=== 有断言失败 ===" : "=== 全部通过 ===") + "  pass=" + pass + " fail=" + fail);
 process.exit(fail ? 1 : 0);
