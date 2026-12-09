@@ -41,8 +41,12 @@ check("install 内没有自动 self.skipWaiting()（新外壳停在 waiting）",
   !/self\.skipWaiting\(\)/.test(installBlock));
 check("只有 message(\"skip-waiting\") 才 skipWaiting（由页面按钮触发）",
   /addEventListener\("message", function \(e\) \{\s*if \(e\.data === "skip-waiting"\) self\.skipWaiting\(\);\s*\}\)/.test(sw));
-check("activate 仍清理「非当前 CACHE」的旧桶（只保留新桶）",
-  /keys\.filter\(function \(k\) \{ return k !== CACHE; \}\)[\s\S]{0,120}caches\.delete\(k\)/.test(sw));
+/* 等价加严：旧断言要求删掉「所有非当前 CACHE 的桶」，但其中包含磨耳朵播放器下载的
+   离线音频桶 fte-earpack-v1——每次升级都会静默清空用户已下载的音源。现在改成
+   「删旧外壳桶，但白名单保留媒资桶」，同时要求两处条件都在，比原断言更严。 */
+check("activate 清理旧外壳桶，但保留独立媒资桶 fte-earpack-v1",
+  /keys\.filter\(function \(k\) \{ return k !== CACHE[\s\S]{0,160}?caches\.delete\(k\)/.test(sw) &&
+  /KEEP\.indexOf\(k\) === -1/.test(sw) && /"fte-earpack-v1"/.test(sw));
 
 /* ---------------- ② 首访不重复下载 ---------------- */
 check("预缓存请求用 cache:\"no-cache\"（命中 HTTP 缓存只做 304 校验）",

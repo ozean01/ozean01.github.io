@@ -144,6 +144,13 @@
         let merged = Object.assign(defaultProgress(), p);
         /* 版本化迁移：老数据自动升级到当前 schema（见 js/schema.js），未来加字段更安全 */
         if (window.FTE_SCHEMA && window.FTE_SCHEMA.migrate) merged = window.FTE_SCHEMA.migrate(merged);
+        /* ★ 启动崩溃修复：JSON 里显式的 null 会盖掉默认值（Object.assign 不做深合并），
+           例如手改/旧版本/坏备份带来的 {"learned":null} 会让 recordSnapshot()→totalLearned()
+           在 FTE_BOOTED 之前抛 TypeError，整站停在骨架 + 2.5 秒后误报「没能正常启动」。
+           所有应为对象的字段在这里统一归一，后续计数/写盘都不再需要各自判空。 */
+        ["learned", "quizBest", "dict", "flash", "flashProd", "flashChunk", "done", "cando"].forEach(function (k) {
+          if (!merged[k] || typeof merged[k] !== "object" || Array.isArray(merged[k])) merged[k] = {};
+        });
         if (merged.useGoogle && !localStorage.getItem(MIG_KEY)) {
           localStorage.setItem(MIG_KEY, "1");
           merged.useGoogle = false;
@@ -163,7 +170,11 @@
      完成单元」，首页画趋势，让用户自己看见学得对不对、有没有变好，而不是靠宣称。 */
   const HIST_MAX = 90;   /* 最多保留 90 天 */
   function loadHistory() {
-    try { return JSON.parse(localStorage.getItem(HIST_KEY)) || []; } catch (e) { return []; }
+    try {
+      const a = JSON.parse(localStorage.getItem(HIST_KEY));
+      /* ★ 非数组（手工改过 / 旧版本 / 坏备份）会让 h.push / h.slice 抛错并带崩启动 */
+      return Array.isArray(a) ? a : [];
+    } catch (e) { return []; }
   }
   function saveHistory(h) { try { localStorage.setItem(HIST_KEY, JSON.stringify(h.slice(-HIST_MAX))); } catch (e) { /* ignore */ } }
   function dayStr(t) { const d = new Date(t); return d.getFullYear() + "-" + (d.getMonth() + 1 < 10 ? "0" : "") + (d.getMonth() + 1) + "-" + (d.getDate() < 10 ? "0" : "") + d.getDate(); }
@@ -3390,10 +3401,15 @@
     const user = (window.Tutor && typeof window.Tutor.wrapUserContent === "function")
       ? window.Tutor.wrapUserContent(rawUser) : rawUser;
     window.Tutor.callChat([{ role: "system", content: sys }, { role: "user", content: user }]).then(function (txt) {
-      out.innerHTML = '<div class="qa-ai-in">🤖 <b>AI 批改</b><div style="margin-top:6px">' + nl2br(txt) + '</div></div>' +
+      /* ★ 等待期间切页/换题会重建 DOM：必须重新取节点，且只写仍在文档里的那个 */
+      const box = document.getElementById("quizWriteAi");
+      if (!box || !document.body.contains(box)) return;
+      box.innerHTML = '<div class="qa-ai-in">🤖 <b>AI 批改</b><div style="margin-top:6px">' + nl2br(txt) + '</div></div>' +
         (window.AIDisclosure && typeof window.AIDisclosure.html === "function" ? window.AIDisclosure.html() : '');
     }).catch(function (e) {
-      out.innerHTML = '<p class="sop-warn">AI 批改失败：' + esc(e && e.message ? e.message : "（检查 Key / 网络）") + '</p>';
+      const box = document.getElementById("quizWriteAi");
+      if (!box || !document.body.contains(box)) return;
+      box.innerHTML = '<p class="sop-warn">AI 批改失败：' + esc(e && e.message ? e.message : "（检查 Key / 网络）") + '</p>';
     });
   }
 
@@ -3701,11 +3717,17 @@
   }
 
   function startSpeak() {
-    const val = document.getElementById("speakDlg").value;
+    /* ★ 事件委托里没有 try/catch：面板被重渲染/延迟点击时这些节点可能已不在，
+       原先直接 .value 会抛 TypeError 并让这次点击后续逻辑全部中断。 */
+    const dlgSel = document.getElementById("speakDlg");
+    const modeSel = document.querySelector('input[name="speakMode"]:checked');
+    const rateSel = document.getElementById("speakRate");
+    if (!dlgSel || !modeSel || !rateSel) return;
+    const val = dlgSel.value;
     const [uid, di] = val.split(":").map(Number);
-    const mode = document.querySelector('input[name="speakMode"]:checked').value;
+    const mode = modeSel.value;
     const role = document.getElementById("speakRole") ? document.getElementById("speakRole").value : "";
-    const rate = parseFloat(document.getElementById("speakRate").value) || 1;
+    const rate = parseFloat(rateSel.value) || 1;
     const voiceSel = document.getElementById("speakVoice");
     progress.rate = rate;
     progress.voice = voiceSel ? voiceSel.value : "";

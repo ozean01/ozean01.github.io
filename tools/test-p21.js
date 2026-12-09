@@ -40,6 +40,15 @@ check("哨兵触发 → 先掐朗读（Player.stop）再开麦（不是只停哨
 check("朗读结束/退出通话都会关哨兵（不常驻占麦克风）",
   /onend:\s*function\s*\(\)\s*\{\s*bargeStop\(\)/.test(tutor) &&
   /function stopAutoMic\(\)\s*\{[\s\S]{0,120}?bargeStop\(\)/.test(tutor));
+/* v1.44.6 回归：真机烟测抓到 testConn 的 catch 分支还留着未定义的 isLocal（成功分支
+   先前已修），网络失败时点「测试连接」表面无反应。锁死全函数不许出现裸 isLocal。 */
+check("testConn 成功/失败分支都只用已定义的 local（无裸 isLocal）", (function () {
+  const i = tutor.indexOf("function testConn()");
+  const body = i < 0 ? "" : tutor.slice(i, i + 2600);
+  return i >= 0 && /\bconst local = isLocalCfg\(/.test(body) &&
+    !/\bisLocal\b(?!Cfg)/.test(body.replace(/未定义的 isLocal/g, "")) &&
+    /\}\)\.catch\(function \(err\) \{[\s\S]{0,120}?if \(local\)/.test(body);
+})());
 
 /* ---------------- ② 卡壳容忍 + 中英切换 ---------------- */
 check("静音判停真的透传进 recognizeAuto（不是只存设置）", /silenceMs:\s*cfg\.recSilence\s*\|\|\s*undefined/.test(tutor));

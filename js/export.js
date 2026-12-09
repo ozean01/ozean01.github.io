@@ -450,6 +450,8 @@
         }
       }
       var failed = 0;
+      var prevProg = null;
+      try { prevProg = localStorage.getItem(PROG_KEY); } catch (e) { /* ignore */ }
       try {
         /* 凭据字段一律不写回（旧备份里可能夹带 azureKey）；P0′：再按字段类型净化一遍 */
         localStorage.setItem(PROG_KEY, JSON.stringify(sanitizeProgress(stripSecrets(PROG_KEY, merged))));
@@ -458,9 +460,17 @@
         showImportError("storage", e.message);
         return;
       }
-      toast(failed
-        ? "✅ 导入完成（" + failed + " 类记录写入失败，浏览器存储可能已满），正在刷新…"
-        : "✅ 导入完成，正在刷新…");
+      /* ★ 部分写入失败时不能刷新：进度已换成新值而错题/写作/看板等还是旧值，
+         会留下"半新半旧"的档，用户还以为导入成功。这里保留在页面上并给出明确提示。 */
+      if (failed) {
+        try {
+          if (prevProg == null) localStorage.removeItem(PROG_KEY);
+          else localStorage.setItem(PROG_KEY, prevProg);
+        } catch (e) { /* ignore */ }
+        showImportError("storage", failed + " 类记录写入失败（浏览器存储可能已满）");
+        return;
+      }
+      toast("✅ 导入完成，正在刷新…");
       setTimeout(function () { location.reload(); }, 900);
     };
     reader.onerror = function () { showImportError("read"); };

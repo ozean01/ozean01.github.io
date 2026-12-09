@@ -274,10 +274,20 @@ const kb = function (n) { return Math.round(n / 1024) + "KB"; };
        · 依据：新门禁 tools/test-ise.js（23 条：XML 解析口径/音素分取 syll_score 而非 gwpp/dp_message
          判错/无效录音/签名 URL 不含 Secret/拾取口径——sr 如实透传、wordCheck 任意 sr 可判、
          全静音必拒、0.1s too-short）。其余两条上限不放松。 */
+/* 稳定性修复批（2026-12-09）第十九次上调：gzTotalKB 881 → 885（+4KB，约 +0.45%），理由如下：
+   · 本批不是新功能，是**全面排错后的正确性修复**：修掉「测试连接」必抛 ReferenceError、
+     坏进度数据导致的启动崩溃、重复点跟读遗留麦克风、免按键 400ms 无限重开、
+     切页后旧识别器覆盖新页面、SW 升级清空离线音频、导入部分失败成半新半旧档、
+     以及 6 处异步竞态（播放器/磨耳朵/字幕/四维/AI 批改）。覆盖 12 个既有脚本，
+     实测本门禁口径 884.5KB（905,694B），885 留约 0.5KB 容差——超过即红。
+   · **已先按纪律减负**：sw.js 的 370 行历史版本注释（fte-v168 及以前，内容全在 CHANGELOG.md）
+     压成 2 行，原始 −27.6KB、gzip −6.7KB；真实首访下载是净下降的。
+     本批**新增 0 个子资源**（subResources 仍 61、PRECACHE 仍 69），最大单文件仍是 app.js
+     （biggestGzKB 不升）。后续再加体积必须先压掉真实冗余，不能靠这条余量。 */
 const BUDGET = {
-  subResources: 61,      // 实测 61（60 脚本 + 1 样式表；讯飞引擎并入 eval4.js、子资源不变）
-  gzTotalKB: 881,        // 实测 879.81KiB（讯飞 ISE 引擎 +约 6.9KB，已先减负 1.5KB；18 次上调）
-  biggestGzKB: 114       // 实测 app.js 113.83KiB（本批减负后下降）
+  subResources: 61,      // 实测 61（60 脚本 + 1 样式表；本批无新脚本）
+  gzTotalKB: 885,        // 实测 884.5KiB（稳定性修复批 +约 3.7KB，已先减负 sw.js 6.7KB；19 次上调）
+  biggestGzKB: 114       // 实测 app.js 113.83KiB（未升）
 };
 
 check("引用子资源数 ≤ " + BUDGET.subResources, subResources <= BUDGET.subResources,

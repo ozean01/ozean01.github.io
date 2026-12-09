@@ -199,6 +199,7 @@
   let recHandle = null;
   let listenStart = 0;
   let firstResultAt = 0;
+  let listenGen = 0;   /* ★ 权限弹窗期间切页 → 旧的 then 不得再开麦/渲染覆盖新页面 */
   /* ---- 录音留档（P0-4）----
      原先「说完就完」：只存转写文本，录完的语音直接丢弃，练完无法回听自己的原声。
      现在：识别的同时用 MediaRecorder 录一份（Player.startRecording，与 ASR 并行开麦），
@@ -262,9 +263,15 @@
         tx.oncomplete = function () {
           keys.sort();
           const del = keys.slice(0, Math.max(0, keys.length - AUDIO_KEEP));
-          del.forEach(function (k) { store.delete(k); });
-          db.close();
-          resolve();
+          /* ★ 原实现在 oncomplete 之后对已结束的事务调用 store.delete()，
+             抛 TransactionInactiveError → db 不关闭、Promise 永不 settle、录音永不清理。
+             这里在同一 db 上另起一个 readwrite 事务删除。 */
+          if (!del.length) { db.close(); resolve(); return; }
+          const tx2 = db.transaction(AUDIO_STORE, "readwrite");
+          const store2 = tx2.objectStore(AUDIO_STORE);
+          del.forEach(function (k) { try { store2.delete(k); } catch (e) { /* ignore */ } });
+          tx2.oncomplete = function () { db.close(); resolve(); };
+          tx2.onerror = function () { db.close(); resolve(); };
         };
         tx.onerror = function () { db.close(); resolve(); };
       });
@@ -272,6 +279,7 @@
   }
 
   function reset() {
+    listenGen++;
     st = { phase: "idle", transcript: "", words: 0, uniq: 0, fillers: null, seconds: 0, rate: null, fluency: null, ai: null, busy: false, err: "", audioUrl: null, audioId: null };
     if (recHandle) { try { recHandle.stop(); } catch (e) { /* ignore */ } recHandle = null; }
     if (recAudioOn) {
@@ -445,7 +453,12 @@
       const r = loadHist()[parseInt(i, 10)];
       if (r && r.audioId) audioGet(r.audioId).then(playTake).catch(function () { toast("录音已不在本机"); });
     }
-    else if (act === "clear") { localStorage.removeItem(KEY); audioClear(); render(); }
+    else if (act === "clear") {
+      /* ★ 隐私模式/策略禁用存储时 removeItem 会同步抛 SecurityError，
+         原来会让 audioClear() 和 render() 都不执行，界面还显示"已清空"的假象。 */
+      try { localStorage.removeItem(KEY); } catch (e) { /* ignore */ }
+      audioClear(); render();
+    }
   }
 
   function startListen() {
@@ -453,9 +466,11 @@
     const P = window.Player;
     if (!P || !P.recognitionSupported || !P.recognitionSupported()) { st.err = "当前浏览器不支持语音识别（建议 Chrome/Edge）。"; render(); return; }
     st.busy = true; st.phase = "listening"; st.transcript = ""; st.err = "";
+    const gen = ++listenGen;
     render();
     /* 先请求麦克风权限（前置清晰提示） */
     P.micRequest().then(function () {
+      if (gen !== listenGen) return;   /* 权限等太久：用户已经切页，别再开麦 */
       listenStart = Date.now(); firstResultAt = 0;
       /* 同时开一路 MediaRecorder 录音（P0-4，与 ASR 并行）；失败静默——ASR 才是主路径 */
       st.audioUrl = null; st.audioId = null;
@@ -464,12 +479,13 @@
       }
       recHandle = P.recognize({
         lang: "en-US",
-        onResult: function (t) { if (!firstResultAt) firstResultAt = Date.now(); st.transcript = t; },
-        onEnd: function (t) { st.transcript = t || st.transcript; afterSpeak(); },
-        onError: function (err) { handleSpeakError(err); }
+        onResult: function (t) { if (gen !== listenGen) return; if (!firstResultAt) firstResultAt = Date.now(); st.transcript = t; },
+        onEnd: function (t) { if (gen !== listenGen) return; st.transcript = t || st.transcript; afterSpeak(); },
+        onError: function (err) { if (gen !== listenGen) return; handleSpeakError(err); }
       });
       if (!recHandle) { /* recognize unsupported */ st.err = "语音识别启动失败。"; st.busy = false; st.phase = "idle"; render(); }
     }).catch(function (err) {
+      if (gen !== listenGen) return;
       const P2 = window.Player;
       const txt = (P2 && P2.recErrorText) ? P2.recErrorText(err) : (err && err.message) || "无法使用麦克风。";
       st.err = txt; st.busy = false; st.phase = "idle"; render();

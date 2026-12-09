@@ -743,9 +743,9 @@
     document.querySelectorAll("#app [data-pl]").forEach(function (b) {
       b.addEventListener("click", function () {
         const k = b.getAttribute("data-pl");
-        if (k === "play") { s.auto = false; playCue(s.current >= 0 ? s.current : nextCueIdx(0)); }
-        else if (k === "prev") { s.auto = false; playCue(prevCueIdx(s.current)); }
-        else if (k === "next") { s.auto = false; playCue(nextCueIdx(s.current)); }
+        if (k === "play") { s.auto = false; s.playGen = (s.playGen || 0) + 1; playCue(s.current >= 0 ? s.current : nextCueIdx(0)); }
+        else if (k === "prev") { s.auto = false; s.playGen = (s.playGen || 0) + 1; playCue(prevCueIdx(s.current)); }
+        else if (k === "next") { s.auto = false; s.playGen = (s.playGen || 0) + 1; playCue(nextCueIdx(s.current)); }
         else if (k === "auto") autoPlay();
         else if (k === "ab") toggleAb(false);
         else if (k === "ab-slow") toggleAb(true);
@@ -962,6 +962,7 @@
     const s = state;
     if (!s.cues.length) return;
     s.auto = true;
+    const gen = (s.playGen = (s.playGen || 0) + 1);   /* ★ 旧连播链的 400ms 定时器不得复活 */
     if (s.mediaEl && s.mediaUrl) {
       /* 有媒资：借助 timeupdate 已把当前句高亮 + 到句末暂停；逐句推进 */
       playCue(s.current >= 0 && s.current < s.cues.length ? s.current : 0);
@@ -969,9 +970,11 @@
     }
     /* 无媒资：用 TTS 逐句连播（onend 链式推进） */
     const seq = function (i) {
-      if (!s.auto || i >= s.cues.length) { s.auto = false; return; }
+      if (gen !== s.playGen || !s.auto || i >= s.cues.length) { s.auto = false; return; }
       s.current = i; highlightCue(i); updateCounter();
-      window.Player.speak(s.cues[i].text, { rate: 1, onend: function () { setTimeout(function () { seq(i + 1); }, 400); } });
+      window.Player.speak(s.cues[i].text, { rate: 1, onend: function () {
+        setTimeout(function () { if (gen === s.playGen) seq(i + 1); }, 400);
+      } });
     };
     seq(s.current >= 0 && s.current < s.cues.length ? s.current : 0);
   }

@@ -469,6 +469,8 @@
     var info = lookupWord(word);
     if (!boot || !boot.progress) { toast("⚠️ 主应用未就绪"); return; }
     if (!info || !info.id || String(info.id).indexOf("gl-") === 0) { toast("该词不在课程词库，无法标记已会"); return; }
+    /* ★ 坏备份/手改数据里 learned 可能是 null，避免在这里抛 TypeError */
+    if (!boot.progress.learned || typeof boot.progress.learned !== "object") boot.progress.learned = {};
     boot.progress.learned[info.id] = 1;
     if (boot.saveProgress) boot.saveProgress();
     toast("✅ 已标记为已会（" + info.w + "）");

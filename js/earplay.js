@@ -28,6 +28,7 @@
     blobUrl: null, bound: false, mediaError: ""
   };
   var audio = null;
+  var playSeq = 0;   /* ★ 连点两句时，只有最后一次异步取缓存的结果可以落到播放器 */
 
   /* ---------------- 纯函数（门禁直测） ---------------- */
   function fmtBytes(n) {
@@ -240,6 +241,7 @@
   async function playIndex(i, opts) {
     if (!state.items.length) return;
     i = Math.max(0, Math.min(Number(i) || 0, state.items.length - 1));
+    const seq = ++playSeq;
     var item = state.items[i];
     state.idx = i;
     var a = ensureAudio();
@@ -252,12 +254,14 @@
         var hit = await c.match(url);
         if (hit) {
           var blob = await hit.blob();
+          if (seq !== playSeq) return;   /* 旧调用晚到：别撤销新调用的 blob，也别改 src */
           if (state.blobUrl) { try { URL.revokeObjectURL(state.blobUrl); } catch (e) { } }
           state.blobUrl = URL.createObjectURL(blob);
           src = state.blobUrl;
         }
       } catch (e) { /* 缓存读失败就退回直连 */ }
     }
+    if (seq !== playSeq) return;
     if (a.src !== src) a.src = src;
     a.playbackRate = state.speed;
     updateMediaSession(item);

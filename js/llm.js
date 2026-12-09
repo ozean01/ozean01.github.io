@@ -65,9 +65,12 @@
       try { detail = (await res.text()).slice(0, 160); } catch (e) { /* ignore */ }
       throw new Error("API 错误 " + res.status + (detail ? "：" + detail : ""));
     }
-    const data = await res.json();
+    /* ★ 200 但响应体不是 JSON（代理拦截 /  captive portal / Ollama 配错）原先抛原生
+       SyntaxError，用户只看到一串看不懂的英文。统一成可控错误口径。 */
+    let data;
+    try { data = await res.json(); } catch (e) { throw new Error("接口返回格式异常（不是 JSON）"); }
     const content = data && data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content;
-    if (!content) throw new Error("接口返回格式异常");
+    if (typeof content !== "string" || !content.trim()) throw new Error("接口返回格式异常");
     return content;
   }
 

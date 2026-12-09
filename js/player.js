@@ -457,8 +457,11 @@
     let idx = 0;
     let stopped = false;
     let audio = null;
+    let fallen = false;   /* ★ 一次失败只兜底一次：error 与 play().catch 常对同一次失败各触发一次 */
 
     function fallback(chunk) {
+      if (fallen || stopped) return;
+      fallen = true;
       idx++;
       if (Player.supported && !stopped) {
         if (Player.onEngineFallback) Player.onEngineFallback();
@@ -471,6 +474,7 @@
     function playNext() {
       if (stopped) return;
       if (idx >= total) { if (opts.onend) opts.onend(); return; }
+      fallen = false;   /* 每一句重新允许一次兜底 */
       const chunk = parts[idx];
       azureFetchSSML(chunk, opts.rate, opts).then(function (url) {
         if (stopped) return;
@@ -788,6 +792,19 @@
         reject(new Error("no-media"));
         return;
       }
+      /* ★ 连续点「跟读」时先同步收掉上一次录音：旧实现只把模块级的 stream/mediaRecorder
+         覆盖掉，旧麦克风轨道和电平表定时器都不停（第二次点击时灯还亮着、波形两条链、
+         旧录音收不到 onstop）。这里按「先停旧的再开新的」处理，与 app.js 的
+         shadowRunAt 打断语义一致。 */
+      if (mediaRecorder) {
+        try { if (mediaRecorder.state === "recording") mediaRecorder.stop(); } catch (e) { /* ignore */ }
+        mediaRecorder = null;
+      }
+      if (stream) {
+        try { stream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) { /* ignore */ }
+        stream = null;
+      }
+      stopLevelMeter();
       navigator.mediaDevices.getUserMedia({ audio: true })
         .then(function (s) {
           stream = s;
@@ -829,16 +846,24 @@
   Player.stopRecording = function () {
     return new Promise(function (resolve) {
       stopLevelMeter();
-      if (!mediaRecorder) { resolve(null); return; }
-      mediaRecorder.onstop = function () {
-        const type = (mediaRecorder && mediaRecorder.mimeType) || "audio/webm";
-        const blob = new Blob(chunks, { type: type });
-        if (stream) { stream.getTracks().forEach(function (t) { t.stop(); }); }
-        mediaRecorder = null;
-        stream = null;
+      const rec = mediaRecorder;
+      const recChunks = chunks;
+      const recStream = stream;
+      if (!rec) { resolve(null); return; }
+      /* ★ 先把全局摘掉再停：onstop 里用本次的局部快照，避免"两次点停止 / 上一次的 onstop
+         晚到"时读到下一次录音的 chunks 与 stream；重复 stop 不再抛 InvalidStateError
+         （Promise executor 里抛错 → 未处理的拒绝，整条回放链静默断掉）。 */
+      mediaRecorder = null; stream = null; chunks = [];
+      rec.onstop = function () {
+        const type = rec.mimeType || "audio/webm";
+        const blob = new Blob(recChunks, { type: type });
+        if (recStream) { recStream.getTracks().forEach(function (t) { t.stop(); }); }
         resolve(URL.createObjectURL(blob));
       };
-      mediaRecorder.stop();
+      try { rec.stop(); } catch (e) {
+        if (recStream) { try { recStream.getTracks().forEach(function (t) { t.stop(); }); } catch (e2) { /* ignore */ } }
+        resolve(null);
+      }
     });
   };
 
@@ -993,6 +1018,7 @@
     let stopped = false;
     let rec = null;
     let retried = 0;
+    let retrying = false;   /* ★ 内部重试触发的 onend 不算"说完"：否则会提前出结果/重复记账 */
 
     function startOne() {
       try { rec = new SR(); } catch (e) {
@@ -1013,6 +1039,7 @@
         if (opts.onResult) opts.onResult(t, e.results.length ? e.results[e.results.length - 1].isFinal : true);
       };
       rec.onend = function () {
+        if (retrying) { retrying = false; return; }
         if (!stopped && opts.onEnd) opts.onEnd(finalText);
       };
       rec.onerror = function (ev) {
@@ -1020,7 +1047,7 @@
         /* 网络抖动 / 未说话：自动重试一次，提升 VPN 场景稳定 */
         if (!stopped && retried < maxRetry && (code === "network" || code === "no-speech" || code === "aborted")) {
           retried++;
-          try { rec.start(); } catch (e) { /* fallthrough */ }
+          try { rec.start(); retrying = true; } catch (e) { /* fallthrough */ }
           return;
         }
         if (opts.onError) opts.onError(code);

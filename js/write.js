@@ -774,8 +774,15 @@
       if (full) st.aiFull = txt; else st.aiAdvice = txt;
       if (!st.aiAdopt) st.aiAdopt = "";
       writeState(st);
-      render();
-    }).catch(function (e) { out.innerHTML = '<p class="sop-warn">AI 批改失败：' + esc(e && e.message ? e.message : "检查 Key / 网络") + '</p>'; });
+      /* ★ AI 等待期间切页：状态照常落盘，但 render() 会把当前页整页换成写作页 */
+      if (document.body.contains(out) && /^#\/write(?:\/|$)/.test(location.hash)) render();
+    }).catch(function (e) {
+      /* ★ 失败分支原来直接写捕获时的旧节点；render() 之后它是游离节点，错误永远看不见 */
+      const box = document.getElementById("wsAi");
+      if (!box || !document.body.contains(box)) return;
+      box.hidden = false;
+      box.innerHTML = '<p class="sop-warn">AI 批改失败：' + esc(e && e.message ? e.message : "检查 Key / 网络") + '</p>';
+    });
   }
 
   function nl2br(s) { return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/\n/g, "<br>"); }

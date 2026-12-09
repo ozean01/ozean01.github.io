@@ -52,7 +52,10 @@ check("saveHistNow 落 audioId 并把 blob 写入 IndexedDB（fetch→blob→aud
   /rec\.audioId = "t"/.test(speechSrc) && /audioPut\(rec\.audioId, blob\)/.test(speechSrc));
 check("历史条目带「▶ 回听」（data-sp=\"hist-audio\"），本次结果区带 data-sp=\"replay\"",
   speechSrc.indexOf('data-sp="hist-audio"') !== -1 && speechSrc.indexOf('data-sp="replay"') !== -1);
-check("清空历史联动删音频（audioClear）", /localStorage\.removeItem\(KEY\); audioClear\(\);/.test(speechSrc));
+/* 门禁口径等价加严：原先写死 `removeItem(KEY); audioClear();` 两句紧邻，
+   现在 removeItem 包了 try/catch（隐私模式不抛错中断 UI），仍要求「先删历史键 → 再清音频 → 再重绘」的顺序。 */
+check("清空历史联动删音频（audioClear）",
+  /localStorage\.removeItem\(KEY\)[\s\S]{0,90}?audioClear\(\);[\s\S]{0,20}?render\(\);/.test(speechSrc));
 check("有界存储：AUDIO_KEEP 截断（audioPrune 超 30 条删最旧）",
   /AUDIO_KEEP = 30/.test(speechSrc) && /keys\.length - AUDIO_KEEP/.test(speechSrc));
 check("录音失败不阻断主流程（recAudioOn 守卫 + catch 静默降级）",

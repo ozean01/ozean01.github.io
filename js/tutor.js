@@ -361,6 +361,19 @@
   let rec = null;
   let autoMic = false;         // 🔁 免按键通话模式（VAD 静音自动断句）
   let autoMicHandle = null;
+  /* ★ 免按键延迟重开麦必须可取消、可计数：原先 400ms 空结果重开无上限也无句柄，
+     识别服务异常时会每 400ms 开一次麦克风；退出模式也停不掉在途的定时器。 */
+  let autoMicTimer = null;
+  let autoMicGen = 0;
+  let emptyEnds = 0;
+  function laterAutoMic(ms) {
+    const gen = autoMicGen;
+    if (autoMicTimer) clearTimeout(autoMicTimer);
+    autoMicTimer = setTimeout(function () {
+      autoMicTimer = null;
+      if (gen === autoMicGen && autoMic) startAutoMic();
+    }, ms);
+  }
 
   /* ⏱ 首响计时（P14）：轮到你说话 → 识别出第一个词；含识别器启动延迟偏保守；只在语音输入时计。
      会话内内存态，不落盘、不计打卡、不是能力证据。 */
@@ -1500,7 +1513,7 @@
       sending = false;
       render();
       /* 免按键通话中出错：不要把麦克风留在关闭状态，稍等再开麦，用户可以直接接着说 */
-      if (autoMic) setTimeout(startAutoMic, 1500);
+      if (autoMic) laterAutoMic(1500);
     });
   }
 
@@ -1509,7 +1522,7 @@
     if (autoMic) {
       /* P14：从「AI 说完」开始计时——这就是"轮到你说话了"，含自动开麦的 0.5s 间隔 */
       latStart();
-      setTimeout(startAutoMic, 500);
+      laterAutoMic(500);
     }
   }
 
@@ -1637,6 +1650,9 @@
   function stopAutoMic() {
     autoMic = false;
     bargeStop();   // 退出通话模式 → 朗读哨兵一并关掉，不停着占麦克风
+    autoMicGen++;
+    emptyEnds = 0;
+    if (autoMicTimer) { clearTimeout(autoMicTimer); autoMicTimer = null; }
     latT0 = 0;   // P14：退出通话模式 → 不再计这一轮
     if (autoMicHandle) { try { autoMicHandle.stop(); } catch (e) { /* ignore */ } autoMicHandle = null; }
     const b = document.querySelector('[data-action="tutor-mic-auto"]');
@@ -1646,6 +1662,10 @@
   }
   function startAutoMic() {
     if (!autoMic || sending) return;
+    /*  delayed 回调可能与手动重开撞车：先取消在途定时器，并停掉上一个识别器，
+       否则会同时跑两路 getUserMedia + SpeechRecognition（只有新句柄能被停掉）。 */
+    if (autoMicTimer) { clearTimeout(autoMicTimer); autoMicTimer = null; }
+    if (autoMicHandle) { try { autoMicHandle.stop(); } catch (e) { /* ignore */ } autoMicHandle = null; }
     const P = E().Player;
     if (!P || !P.recognizeAuto) { stopAutoMic(); return; }
     const inp = document.getElementById("chatInput");
@@ -1664,7 +1684,18 @@
         autoMicHandle = null;
         if (!autoMic) return;
         const say = String(text || "").trim();
-        if (!say) { setTimeout(startAutoMic, 400); return; }   // 没听到内容就继续听
+        if (!say) {
+          /* 连续 3 次没听到就退出，避免识别服务异常时每 400ms 反复开麦 */
+          emptyEnds++;
+          if (emptyEnds >= 3) {
+            stopAutoMic(); render();
+            toast("🔁 连续没听到声音，已退出免按键；可直接打字或重新开启");
+            return;
+          }
+          laterAutoMic(400);   // 没听到内容就继续听
+          return;
+        }
+        emptyEnds = 0;
         const i2 = document.getElementById("chatInput");
         if (i2) i2.value = say;
         send();                                                 // 自动发送；回复结束后 afterReply 会再开麦
@@ -1692,7 +1723,8 @@
       { role: "user", content: wrapUserContent(m.content.replace(/【[^】]*】/g, " ")) }
     ];
     callChat(msgs).then(function (t) {
-      m.translated = t.trim();
+      /* OpenAI 兼容端点可能返回数组/对象形式 content；别让 .trim 抛错后伪装成"翻译失败" */
+      m.translated = String(t == null ? "" : t).trim();
       render();
     }).catch(function (err) {
       toast("翻译失败：" + (err && err.message ? err.message : "未知错误"));
@@ -2113,10 +2145,14 @@
     const m = model ? model.value.trim() : cfg.model;
     const k = key ? key.value.trim() : cfg.apiKey;
     if (!b || !m) { toast("请先填写 Base URL 和模型名"); return; }
-    if (!k && !isLocalCfg({ provider: cfg.provider, baseUrl: b })) { toast("请先填写 API Key（若用本地 Ollama 请把 Base URL 填成 http://localhost:11434/v1）"); return; }
+    /* ★ 修复：原来这里判断用的是未定义的 isLocal，成功后与失败后两个分支都会抛
+       ReferenceError（严格模式下 catch 里再抛一次 → 未处理的 Promise 拒绝，测试连接
+       点了没反应）。统一在这里算一次 local，两个分支共用。 */
+    const local = isLocalCfg({ provider: cfg.provider, baseUrl: b });
+    if (!k && !local) { toast("请先填写 API Key（若用本地 Ollama 请把 Base URL 填成 http://localhost:11434/v1）"); return; }
     toast("🔍 正在测试连接…");
     window.LLM.probe(b, m, k).then(function (r) {
-      if (r.ok) { toast(isLocal ? "✅ 本地模型连通！数据不出本机，可直接开始对话" : "✅ 连接成功！Key 有效，可开始对话"); return; }
+      if (r.ok) { toast(local ? "✅ 本地模型连通！数据不出本机，可直接开始对话" : "✅ 连接成功！Key 有效，可开始对话"); return; }
       const body = r.body || "";
       let extra = "";
       try { const j = JSON.parse(body); const msg = j && j.error && (j.error.message || j.error.code); if (msg) extra = "：" + String(msg).slice(0, 160); } catch (e) { /* ignore */ }
@@ -2125,7 +2161,7 @@
       else toast("⚠️ 接口返回 " + r.status + extra);
     }).catch(function (err) {
       const msg = err && err.message ? err.message : "请求异常";
-      if (isLocal) {
+      if (local) {
         toast("⚠️ 连不上本地模型：" + msg + "。请确认 ① Ollama 正在运行（命令行执行 ollama list 有反应）；② 已设 OLLAMA_ORIGINS 并重启 Ollama（跨域未放行时浏览器只会报 Failed to fetch）；③ 端口是 11434。");
         return;
       }

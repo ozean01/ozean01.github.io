@@ -928,15 +928,20 @@
 
   /* 麦克风把用户的话转成英文填入输入框 */
   let micRec2 = null;
+  let micPending2 = false;   /* ★ micRequest 是异步的：双点会在两句 recognition 都启动后只剩一个句柄 */
   function answerMic() {
     const inp = document.getElementById("e4Answer");
-    if (micRec2) {
-      try { micRec2.stop(); } catch (e) { /* ignore */ } micRec2 = null;
+    if (micRec2 || micPending2) {
+      micPending2 = false;
+      if (micRec2) { try { micRec2.stop(); } catch (e) { /* ignore */ } micRec2 = null; }
       if (inp) inp.focus();
       return;
     }
     if (!U().Player.recognitionSupported()) { toast("此浏览器不支持在线语音识别，请直接打字或用系统听写"); return; }
+    micPending2 = true;
     U().Player.micRequest().then(function () {
+      if (!micPending2) return;   /* 等待期间又点了一次：这次请求作废 */
+      micPending2 = false;
       toast("🎙 正在听你说…说完自动填入");
       micRec2 = U().Player.recognize({
         lang: "en-US",
@@ -945,7 +950,11 @@
         onEnd: function () { micRec2 = null; }
       });
       if (!micRec2) { toast("识别启动失败，可直接打字"); }
-    }).catch(function (err) { toast(U().Player.recErrorText ? U().Player.recErrorText(err) : "麦克风不可用"); });
+    }).catch(function (err) {
+      if (!micPending2) return;
+      micPending2 = false;
+      toast(U().Player.recErrorText ? U().Player.recErrorText(err) : "麦克风不可用");
+    });
   }
 
   async function grade() {
