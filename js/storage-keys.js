@@ -31,7 +31,7 @@
       { key: "fte-mig-google-default", kind: "pref", owner: "app.js", backup: true, note: "一次性迁移标记（默认音源已从 Google 切换）" },
       { key: "fte-history-v1", kind: "progress", owner: "app.js", backup: true, note: "每日学习效果快照（学习走势曲线）" },
       { key: "fte-home-favs", kind: "pref", owner: "app.js", backup: true, note: "首页收藏到常用" },
-      { key: "fte-home-goal", kind: "pref", owner: "app.js", backup: true, note: "工作目标（个人化「今日」的依据）" },
+      { key: "fte-home-goal", kind: "pref", owner: "app.js", backup: true, note: "工作目标（只影响今日③④步文案与地图高亮；单元推荐看 taskProfile）" },
       { key: "fte-onboarded", kind: "pref", owner: "app.js", backup: true, note: "顶部提示横幅已处理：逗号分隔的标记集合，ob=导流、wx=微信内提示；旧值 \"1\" 读作 ob（P0-13 向后兼容）" },
       { key: "fte-placement", kind: "progress", owner: "app.js", backup: true, note: "水平自测起点单元" },
       { key: "fte-placement-bank", kind: "progress", owner: "app.js", backup: true, note: "水平自测的固定题库（同一用户复测用同一套题，分数才可比）" },

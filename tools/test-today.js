@@ -229,6 +229,34 @@ check("goals 为 all 时不做场景改写", H.goalPlan() === null);
 check("GOAL_PLAN 覆盖首页全部 6 个工作目标",
   Object.keys(H.GOAL_PLAN).length === 6, Object.keys(H.GOAL_PLAN).join(","));
 
+/* ---------------- ③″ P21-C：目标的建议必须能在站内找到 ---------------- */
+/* 来历见 docs/P21-C-业务目标四技能审计-2026-12-11.md 的两条发现：
+   ① 「谈判签约」的写作建议原来写「商务谈判」，而写作专区 6 个场景里没有它——用户按建议
+      点进去找不到。给一条指向空气的建议，比不给更伤，故逐条断言「建议可落地」。
+   ② GOAL_PLAN 里曾有 unit 字段（2/3/5/12/9/2），但全仓从未读过它（死数据）。断言它不许回来：
+      真要驱动单元，请先接上 pickUnitByProfile 并在注释里写明，再改这条门禁。 */
+const writeSrc = fs.readFileSync(path.join(ROOT, "js", "write.js"), "utf8");
+const mailSrc = fs.readFileSync(path.join(ROOT, "js", "data-mail.js"), "utf8");
+const scenBlock = (writeSrc.match(/const SCENARIOS = \[([\s\S]*?)\n  \];/) || [])[1] || "";
+const scenTitles = (scenBlock.match(/title: "([^"]+)"/g) || []).map(function (s) { return s.slice(8, -1); });
+const letterTitles = (mailSrc.match(/title: "([^"]+)"/g) || []).map(function (s) { return s.slice(8, -1); });
+const landable = scenTitles.concat(letterTitles);
+check("能取到写作场景与真实来信标题（为「建议可落地」提供依据）",
+  scenTitles.length >= 6 && letterTitles.length >= 6,
+  "场景 " + scenTitles.length + " / 来信 " + letterTitles.length);
+Object.keys(H.GOAL_PLAN).forEach(function (k) {
+  const hint = (H.GOAL_PLAN[k] && H.GOAL_PLAN[k].write) || "";
+  const ok = !!hint && landable.some(function (t) { return t.indexOf(hint) !== -1 || hint.indexOf(t) !== -1; });
+  check("P21-C：「" + k + "」的写作建议在站内真实存在 —— 「" + hint + "」", ok);
+});
+/* 注意：本文件下方的 todaySrc 在这里还没初始化（它定义在 280 行附近），故此处单独读一次，
+   不要复用那个变量——否则是 TDZ ReferenceError。 */
+const todaySrcP21C = fs.readFileSync(path.join(ROOT, "js", "today.js"), "utf8");
+const goalBlock = (todaySrcP21C.match(/const GOAL_PLAN = \{([\s\S]*?)\n  \};/) || [])[1] || "";
+check("能定位到 GOAL_PLAN 定义（P21-C 死字段断言的依据）", !!goalBlock);
+check("P21-C：GOAL_PLAN 不得再出现 unit 字段（死字段；目标目前不驱动单元推荐）",
+  !/\bunit:/.test(goalBlock));
+
 /* 起点：全新用户 + 做过水平自测 → 不默认从 U1 开始 */
 PROGRESS = { learned: {}, wrong: {}, flash: {}, coach: { streak: 0, today: 0, total: 0 } };
 PLACEMENT = 3;

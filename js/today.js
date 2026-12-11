@@ -333,13 +333,15 @@
      用户在首页或看板选过「工作目标」（localStorage fte-home-goal）之前只影响首页高亮，
      「今日」完全不知道——于是无论目标是什么，当天清单都长一个样。这里把目标接进来：
      第 3 步（开口）按目标指向对应的实战场景，第 4 步（写作）按目标提示对应场景。 */
+  /* P21-C：本表只影响「今日」第③④步的建议文案。硬约束：不带 unit（原 2/3/5/12/9/2 从未被读）；
+     write 必须能在站内找到（write.js 场景 / data-mail 来信），由 tools/test-today.js 断言。 */
   const GOAL_PLAN = {
-    prospect: { label: "开客户", unit: 2, scene: "展会接待 / 开发新客户", write: "开发信" },
-    quote: { label: "报价议价", unit: 3, scene: "询盘报价", write: "回复询盘 · 报价" },
-    negot: { label: "谈判签约", unit: 5, scene: "商务谈判", write: "商务谈判" },
-    doc: { label: "跟单单证", unit: 12, scene: "物流与货运", write: "装运通知" },
-    claim: { label: "客诉索赔", unit: 9, scene: "售后客诉处理", write: "售后客诉 · 复合膜脱层" },
-    fair: { label: "展会接待", unit: 2, scene: "展会接待", write: "开发信" }
+    prospect: { label: "开客户", scene: "展会接待 / 开发新客户", write: "开发信" },
+    quote: { label: "报价议价", scene: "询盘报价", write: "回复询盘 · 报价" },
+    negot: { label: "谈判签约", scene: "商务谈判", write: "真实来信 · 土耳其客户压价" },
+    doc: { label: "跟单单证", scene: "物流与货运", write: "装运通知" },
+    claim: { label: "客诉索赔", scene: "售后客诉处理", write: "售后客诉 · 复合膜脱层" },
+    fair: { label: "展会接待", scene: "展会接待", write: "开发信" }
   };
   function goalPlan() {
     const load = E().homeGoalLoad;
@@ -568,10 +570,8 @@
       {
         key: "speak",
         icon: firstDue ? "🔁" : "🎤",
-        /* P21-B（R1）：标题必须承认"听"——有到期段时本就是「复听到期段」，
-           无到期段时原来叫「开口跟读」，等于把"听"折叠进了"说"的招牌下（站内自述"重点强化听说"，
-           而五步里没有任何一步在名字上提到听）。改为「先听再跟读」：动作顺序与五阶段一致
-           （①盲听 → ②精听跟读），不新增入口、不改 href（仍是 #/speak）。 */
+        /* P21-B：标题要承认"听"（原来无到期段时叫「开口跟读」，把听折进说的招牌下）；
+           改为「先听再跟读」，顺序对齐五阶段①②，不新增入口、不改 href。 */
         title: firstDue ? "复听到期段" : "先听再跟读",
         min: 5,
         href: firstDue ? ("#/speak/" + firstDue.key) : "#/speak",
