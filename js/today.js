@@ -1,19 +1,7 @@
-/* ============ 🎯 今日（Today）============
-   全站唯一权威入口：一个页面回答三件事——我在哪 / 今天做什么 / 为什么是这些。
-
-   设计原则（这三点决定它和首页的区别）：
-     · 一屏一决策：首屏只让用户做一个决定（现在首页首屏要他做五个）。
-     · 唯一权威：任何时刻只有这一处回答「今天练什么」，不再和首页 6 大区 / 锚点 /
-       目标筛选 / 旅程 Tab 并列竞争。
-     · 有序而非推荐：下面是一条【有先后顺序】的清单，不是「推荐区」——用户不需要选，
-       只需要按 1→5 做。
-
-   刻意不发明新东西：这条日循环是把站内既有的「20 分钟模板」（3 热身 / 8 主题 /
-   5 复盘 / 4 重说）与「今日任务」（句型 10 句 · 写作 1 篇）装配到一起，五个步骤全部
-   深链到已有页面；完成打勾走已有的 CoachBridge 记账，立即进连续打卡 / 热力图 / 周报。
-
-   依赖（按需读取）：window.FTE_BOOT（DATA/progress/coachStats/unitPct/pathStagesData）、
-   window.CoachBridge（goal/done/credit）。零构建、无第三方依赖。
+/* 🎯 今日：全站唯一权威入口（我在哪 / 今天做什么 / 为什么是这些）。
+   原则：一屏一决策、唯一权威、有序而非推荐（按 1→5 做，不是「推荐区」）。
+   不发明新东西：装配站内 20 分钟模板 + 今日任务，五步全深链到已有页面，
+   打勾走 CoachBridge 记账。依赖 FTE_BOOT / CoachBridge，零构建。
    渲染：window.Today.render()。 */
 (function () {
   "use strict";
@@ -329,18 +317,14 @@
     return null;
   }
 
-  /* ---------------- 工作目标 → 今天的练法（P2 个人化） ----------------
-     用户在首页或看板选过「工作目标」（localStorage fte-home-goal）之前只影响首页高亮，
-     「今日」完全不知道——于是无论目标是什么，当天清单都长一个样。这里把目标接进来：
-     第 3 步（开口）按目标指向对应的实战场景，第 4 步（写作）按目标提示对应场景。 */
-  /* P21-C：本表只影响「今日」第③④步的建议文案。硬约束：不带 unit（原 2/3/5/12/9/2 从未被读）；
-     write 必须能在站内找到（write.js 场景 / data-mail 来信），由 tools/test-today.js 断言。 */
+  /* 工作目标 → 今日练法（P2）：目标原本只影响首页高亮；这里接进来，第③步指口语场景，第④步指写作场景。
+     P21-C 硬约束：不带 unit（从未被读）；write 必须在站内找得到（test-today 逐条断言）。 */
   const GOAL_PLAN = {
     prospect: { label: "开客户", scene: "展会接待 / 开发新客户", write: "开发信" },
     quote: { label: "报价议价", scene: "询盘报价", write: "回复询盘 · 报价" },
-    negot: { label: "谈判签约", scene: "商务谈判", write: "真实来信 · 土耳其客户压价" },
-    doc: { label: "跟单单证", scene: "物流与货运", write: "装运通知" },
-    claim: { label: "客诉索赔", scene: "售后客诉处理", write: "售后客诉 · 复合膜脱层" },
+    negot: { label: "谈判签约", scene: "价格谈判 / 交期谈判", write: "真实来信 · 土耳其客户压价" },
+    doc: { label: "跟单单证", scene: "订舱与船期 / 单证催办", write: "装运通知" },
+    claim: { label: "客诉索赔", scene: "质量客诉 / 索赔与补货", write: "售后客诉 · 复合膜脱层" },
     fair: { label: "展会接待", scene: "展会接待", write: "开发信" }
   };
   function goalPlan() {
@@ -349,6 +333,25 @@
     const id = load();
     return (id && id !== "all" && GOAL_PLAN[id]) ? GOAL_PLAN[id] : null;
   }
+
+  /* P21-D：目标(单选) → 画像(多选，真正驱动单元/关卡)预置，写进已有 taskProfile，零新增键；
+     手改过画像(goalSeeded 被清)则不覆盖。 */
+  const GOAL_TASKS = {
+    prospect: ["exhibition", "quote"], quote: ["quote"],
+    negot: ["quote", "payment"], doc: ["order", "logistics"],
+    claim: ["claim"], fair: ["exhibition"]
+  };
+  function seedGoalProfile(gid) {
+    const keys = GOAL_TASKS[gid];
+    const p = E().progress;
+    if (!keys || !p) return 0;
+    if (p.goalSeeded !== true && Array.isArray(p.taskProfile) && p.taskProfile.length) return 0;
+    p.taskProfile = keys.slice();
+    p.goalSeeded = true;
+    if (E().saveProgress) E().saveProgress();
+    return keys.length;
+  }
+  window.Today.seedGoalProfile = seedGoalProfile;
 
   /* 是否完全没开始过：决定「起点」是沿用进度，还是采用水平自测的推荐单元 */
   function isNewbie(prog) {
@@ -570,8 +573,7 @@
       {
         key: "speak",
         icon: firstDue ? "🔁" : "🎤",
-        /* P21-B：标题要承认"听"（原来无到期段时叫「开口跟读」，把听折进说的招牌下）；
-           改为「先听再跟读」，顺序对齐五阶段①②，不新增入口、不改 href。 */
+        /* P21-B：标题承认"听"——原「开口跟读」把它折进说的招牌下；href 不变。 */
         title: firstDue ? "复听到期段" : "先听再跟读",
         min: 5,
         href: firstDue ? ("#/speak/" + firstDue.key) : "#/speak",
@@ -1024,6 +1026,7 @@
 
     ${(function () {
       const prof = taskProfile(boot.progress);
+      const gp = goalPlan();
       return '<details class="td-profile" style="margin:10px 0 0">' +
         '<summary style="cursor:pointer;font-size:13.5px"><b>🎯 岗位任务画像</b>' +
         (prof.length ? '<span class="badge badge-ok" style="margin-left:6px">已选 ' + prof.length + ' 项 · 今日推荐已按此倾斜</span>' : '<span class="badge badge-muted" style="margin-left:6px">未设置</span>') +
@@ -1034,7 +1037,9 @@
           return '<button class="td-lchip' + (on ? " on" : "") + '" data-action="td-profile" data-k="' + t.k + '" aria-pressed="' + (on ? "true" : "false") + '">' + t.label + "</button>";
         }).join("") +
         "</div>" +
-        '<div style="margin-top:6px;font-size:12px;color:var(--muted)">只影响推荐顺序，不锁死内容；随时可改。存在本机（progress.taskProfile），随备份迁移。</div>' +
+        '<div style="margin-top:6px;font-size:12px;color:var(--muted)">' +
+        (gp ? '目标「' + esc(gp.label) + '」已自动预置这些勾选；在这里改动只影响推荐，不改目标。' : '选了工作目标时这里会自动预置；改动只影响推荐。') +
+        '存在本机（progress.taskProfile），随备份迁移。</div>' +
         "</details>";
     })()}
 
@@ -1312,6 +1317,7 @@
       const i = prof.indexOf(k);
       if (i !== -1) prof.splice(i, 1); else prof.push(k);
       p.taskProfile = prof;
+      p.goalSeeded = false;               /* 手选之后，换目标不再覆盖这份画像 */
       if (boot2.saveProgress) boot2.saveProgress();
       render();
       return;
@@ -1333,6 +1339,7 @@
   window.Today._t = {
     buildSteps: buildSteps, countDue: countDue, stageOf: stageOf, todayStr: todayStr, totalMin: totalMin,
     goalPlan: goalPlan, startUnit: startUnit, isNewbie: isNewbie, GOAL_PLAN: GOAL_PLAN,
+    GOAL_TASKS: GOAL_TASKS, seedGoalProfile: seedGoalProfile,
     pronFocus: pronFocus,
     /* 🎧 连听本单元（P7）：清单构建是纯函数，必须有测试盯着——它决定"连听到底读什么" */
     listenItems: listenItems, LISTEN_SCOPES: LISTEN_SCOPES, listenUnit: listenUnit,

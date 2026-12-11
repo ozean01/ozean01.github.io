@@ -220,7 +220,7 @@ check("未设目标时第 4 步依据为自动记账", /自动记账/.test(steps
 GOAL_ID = "claim";
 const sg = H.buildSteps();
 check("设了「客诉索赔」目标后第 3 步指向对应场景",
-  /客诉索赔/.test(sg[2].why) && /售后客诉处理/.test(sg[2].why), sg[2].why);
+  /客诉索赔/.test(sg[2].why) && /质量客诉 \/ 索赔与补货/.test(sg[2].why), sg[2].why);
 check("设了目标后第 4 步推荐对应写作场景",
   /售后客诉 · 复合膜脱层/.test(sg[3].why), sg[3].why);
 check("goalPlan 对未知目标返回 null", (function () { GOAL_ID = "nope"; return H.goalPlan(); })() === null);
@@ -256,6 +256,52 @@ const goalBlock = (todaySrcP21C.match(/const GOAL_PLAN = \{([\s\S]*?)\n  \};/) |
 check("能定位到 GOAL_PLAN 定义（P21-C 死字段断言的依据）", !!goalBlock);
 check("P21-C：GOAL_PLAN 不得再出现 unit 字段（死字段；目标目前不驱动单元推荐）",
   !/\bunit:/.test(goalBlock));
+
+/* ---------------- ③‴ P21-D：目标 → 画像预置（两条链并一条） ---------------- */
+/* 目标与画像原本各设一次、互不感知：目标只改这两行文案，画像才真的驱动单元与关卡推荐。
+   现在选目标会预置画像（不新增存储键），但手改过画像就不覆盖；下面连映射与接线一起守。 */
+check("P21-D：导出 seedGoalProfile 与 GOAL_TASKS",
+  typeof H.seedGoalProfile === "function" && !!H.GOAL_TASKS);
+const taskKeys = H.PROFILE_TASKS.map(function (t) { return t.k; });
+const GT = H.GOAL_TASKS || {};
+check("P21-D：映射覆盖 6 个目标且任务键合法（否则预置了无效画像）",
+  Object.keys(GT).length === 6 && Object.keys(GT).every(function (g) {
+    return Array.isArray(GT[g]) && GT[g].length > 0 && GT[g].every(function (k) { return taskKeys.indexOf(k) !== -1; });
+  }), JSON.stringify(GT));
+/* 同 P21-C 的「建议可落地」纪律：第③步的场景文案也必须能在 tutor.js 找到。
+   原来「商务谈判」「售后客诉处理」都是站内不存在的说法，已改为真实场景名。 */
+/* 只认 RP_SCENARIOS / RP_CATS 的 cn 名（用户真能点到的场景芯片），不认任意文案里的字：
+   「商务谈判」只出现在预设提示词 label 里，点不到；这正是本断言要挡的情形。 */
+const p21dTutorSrc = fs.readFileSync(path.join(ROOT, "js", "tutor.js"), "utf8");
+const sceneChips = (p21dTutorSrc.match(/\bcn: "([^"]+)"/g) || []).map(function (s) { return s.slice(5, -1); });
+check("能取到 tutor 的可点场景名（P21-D 断言的依据）", sceneChips.length >= 20, "n=" + sceneChips.length);
+Object.keys(H.GOAL_PLAN).forEach(function (k) {
+  const hint = (H.GOAL_PLAN[k] && H.GOAL_PLAN[k].scene) || "";
+  const parts = hint.split(/\s*\/\s*/).filter(Boolean);
+  check("P21-D：「" + k + "」的口语建议能点到 —— 「" + hint + "」",
+    parts.length > 0 && parts.every(function (p) {
+      return sceneChips.some(function (name) { return name === p || name.indexOf(p) !== -1; });
+    }));
+});
+const p21dAppSrc = fs.readFileSync(path.join(ROOT, "js", "app.js"), "utf8");
+check("P21-D：首页选目标确实调用了 seedGoalProfile（防接线腐化）",
+  /function homeGoalSave/.test(p21dAppSrc) && /seedGoalProfile\(g\)/.test(p21dAppSrc));
+const savedProf = PROGRESS.taskProfile, savedSeeded = PROGRESS.goalSeeded;
+check("P21-D：选「谈判签约」预置报价 + 账期（两条链真的并上了）", (function () {
+  PROGRESS.taskProfile = undefined; PROGRESS.goalSeeded = undefined;
+  return H.seedGoalProfile("negot") === 2 &&
+    PROGRESS.taskProfile.join(",") === "quote,payment" && PROGRESS.goalSeeded === true;
+})(), JSON.stringify(PROGRESS.taskProfile));
+check("P21-D：手改过画像后换目标不覆盖（用户的选择优先）", (function () {
+  PROGRESS.taskProfile = ["claim", "tech"]; PROGRESS.goalSeeded = false;
+  return H.seedGoalProfile("fair") === 0 && PROGRESS.taskProfile.join(",") === "claim,tech";
+})());
+check("P21-D：「全部」目标不预置", (function () {
+  PROGRESS.taskProfile = []; PROGRESS.goalSeeded = true;
+  return H.seedGoalProfile("all") === 0;
+})());
+PROGRESS.taskProfile = savedProf;
+if (savedSeeded === undefined) delete PROGRESS.goalSeeded; else PROGRESS.goalSeeded = savedSeeded;
 
 /* 起点：全新用户 + 做过水平自测 → 不默认从 U1 开始 */
 PROGRESS = { learned: {}, wrong: {}, flash: {}, coach: { streak: 0, today: 0, total: 0 } };

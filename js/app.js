@@ -1,10 +1,6 @@
 
-/* ---------------------------------------------------------------------
-   本文件 = 路由 + 全部页面渲染器 + 交互（单一编排器，引擎已拆到独立文件）；
-   一个 IIFE 共享 State/progress/DATA 等私有状态，零构建前提下不物理拆分。
-   找函数请用关键字检索（function renderHome / renderRoute …），不要依赖行号；
-   文件已贴体积上限：加代码前先减负（删注释/死代码），别抬上限。
-   --------------------------------------------------------------------- */
+/* 路由 + 页面渲染 + 交互（单一编排器，一个 IIFE 共享 State/progress/DATA，零构建不物理拆分）。
+   找函数用关键字检索，别依赖行号。已贴体积上限：加代码前先减负，别抬上限。 */
 (function () {
   "use strict";
 
@@ -13,9 +9,7 @@
         缺失即在控制台醒目报错（而不是静默坏掉），便于定位加载顺序耦合问题。 ---- */
   var _missing = [];
   function _need(name, ok) { if (!ok) _missing.push(name); }
-  /* 按「单元 id 是否真的存在」逐个点名（P1-3 修正）：原来用 `units.length >= N` 的累计阈值判断，
-     前面某个 data-*.js 缺失会把后面所有阈值一起拖红，横幅就可能点错模块（实测拦掉 data-ops.js
-     却报「U19 会议/汇报」）。逐单元判断才能把横幅点名到真正缺失的那个文件。 */
+  /* 逐个点名单元 id：累计阈值会让前面缺失拖红后面全部、横幅点错模块（P1-3 修正）。 */
   var _unitIds = (typeof FTE_DATA !== "undefined" && FTE_DATA && FTE_DATA.units)
     ? FTE_DATA.units.map(function (u) { return Number(u.id); }) : [];
   function _hasUnit(n) { return _unitIds.indexOf(n) !== -1; }
@@ -741,7 +735,13 @@
     { id: "fair",    label: "展会接待", zones: ["speak", "today", "learn"] }
   ];
   function homeGoalLoad() { try { return localStorage.getItem(HOME_GOAL_KEY) || "all"; } catch (e) { return "all"; } }
-  function homeGoalSave(g) { try { localStorage.setItem(HOME_GOAL_KEY, g); } catch (e) { /* ignore */ } }
+  function homeGoalSave(g) {
+    try { localStorage.setItem(HOME_GOAL_KEY, g); } catch (e) { /* ignore */ }
+    /* P21-D：目标→画像预置（规则在 today.js，手选不覆盖） */
+    let n = 0;
+    try { n = (window.Today && window.Today.seedGoalProfile && window.Today.seedGoalProfile(g)) || 0; } catch (e) {}
+    if (n) toast("🎯 已按目标预置 " + n + " 项岗位任务；今日页可微调");
+  }
   function homeGoalZones() {
     const g = HOME_GOALS.find(function (x) { return x.id === homeGoalLoad(); });
     return (g && g.zones) ? g.zones : [];
