@@ -101,5 +101,24 @@ check("首页 hero 的 .hero-cta 仍只有一个链接（P1 的收敛没有回�
 check("横幅副文案不再写「或直接从第 1 单元学起」（以前是两个并列起点）",
   !/或直接从第 1 单元学起/.test(obBody));
 
+/* ---------------- ⑥ P21-B 四维入口：听力不得再被"说"吸收 ---------------- */
+/* 来历见 docs/../P21-B IA 审计：四维里词汇/口语/写作都从「今日」一步可达且各有独立命名，
+   唯独"听"在三套坐标（五步 / 导航 / 全站地图）里都没有独立位置。三条断言守本批修法，
+   防止下次改文案时悄悄回退。 */
+check("P21-B-1 今日第③步两个分支的标题都含「听」（复听到期段 / 先听再跟读）",
+  /title: firstDue \? "复听到期段" : "先听再跟读"/.test(todaySrc));
+check("P21-B-1b 第③步仍深链 #/speak（不得为加\"听\"改去 #/sources 等非训练出口）",
+  /href: firstDue \? \("#\/speak\/" \+ firstDue\.key\) : "#\/speak"/.test(todaySrc));
+const listenBlock = (todaySrc.match(/function listenHtml\(\) \{([\s\S]*?)\n  \}/) || [])[1] || "";
+check("能定位到 listenHtml 实现", !!listenBlock);
+const listenLinks = (listenBlock.match(/href="#\/phonemes[^"]*"/g) || []);
+check("P21-B-2 连听块里 ≥2 个站内听力专项链接（辨音 + 连读）", listenLinks.length >= 2, "n=" + listenLinks.length);
+check("P21-B-2b 连听块不得用外链冒充站内听力（无 http）", !/href="https?:/.test(listenBlock));
+const zones = (appSrc.match(/const HOME_ZONES = \[([\s\S]*?)\n  \];/) || [])[1] || "";
+const speakZone = (zones.match(/\{[^}]*id: "speak"[^}]*\}/) || [])[0] || "";
+check("能定位到全站地图「开口说」区", !!speakZone);
+check("P21-B-3 地图「开口说」落点不得是 #/speech（自由表达是最易弃用的 tab，不得作区的首落点），应为 #/speak",
+  !/href: "#\/speech"/.test(speakZone) && /href: "#\/speak"/.test(speakZone), speakZone.slice(0, 56));
+
 console.log("\n" + (pass ? "=== ALL PASS ===" : "=== SOME FAILED ==="));
 process.exit(pass ? 0 : 1);

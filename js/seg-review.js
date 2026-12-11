@@ -240,7 +240,7 @@
   function verdictText(res) {
     if (!res || !res.ok) return "";
     if (res.action === "created") {
-      return "🗓 已排入段级复习：首轮 " + res.whenText + "（" + res.dueText + "）。到点「今日」会把它排到「开口跟读」那一步。";
+      return "🗓 已排入段级复习：首轮 " + res.whenText + "（" + res.dueText + "）。到点「今日」会把它排到「先听再跟读」那一步。";
     }
     if (res.action === "early") {
       return "⏳ 这次是提前练的：还差 " + res.whenText.replace("后", "") + "才到复习日，所以只算练、不记轮次（到期日不变：" +

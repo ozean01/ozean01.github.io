@@ -568,7 +568,11 @@
       {
         key: "speak",
         icon: firstDue ? "🔁" : "🎤",
-        title: firstDue ? "复听到期段" : "开口跟读",
+        /* P21-B（R1）：标题必须承认"听"——有到期段时本就是「复听到期段」，
+           无到期段时原来叫「开口跟读」，等于把"听"折叠进了"说"的招牌下（站内自述"重点强化听说"，
+           而五步里没有任何一步在名字上提到听）。改为「先听再跟读」：动作顺序与五阶段一致
+           （①盲听 → ②精听跟读），不新增入口、不改 href（仍是 #/speak）。 */
+        title: firstDue ? "复听到期段" : "先听再跟读",
         min: 5,
         href: firstDue ? ("#/speak/" + firstDue.key) : "#/speak",
         why: firstDue
@@ -743,6 +747,7 @@
         <b>🎧 连听本单元</b>
         <span class="td-listen-sub">通勤 / 做家务 / 看不了屏幕时的复习：一句接一句自动读完，不用点、不用看</span>
       </div>
+      <div class="td-listen-sub" style="margin-top:6px">没听懂？专项练：<a href="#/phonemes/listen">👂 辨音 · 最小音对</a> · <a href="#/phonemes/linkers">🔗 连读弱读</a> · <a href="#/phonemes">🔤 音素与高危音</a></div>
       <div class="td-listen-ops">
         <button class="btn btn-primary btn-sm" id="tdListenPlay" data-action="td-listen-play" title="${L.on ? "暂停当前的连听" : "从当前句开始，一句接一句自动读完"}">${L.on ? "⏸ 暂停连听" : "▶ 开始连听"}</button>
         <button class="btn btn-outline btn-sm" data-action="td-listen-prev">⏮ 上一句</button>
@@ -1072,7 +1077,7 @@
       <summary>为什么是这五步？</summary>
       <div class="td-why-body">
         <p>这条日循环不是新发明的，是站内两样东西装到一起：<b>20 分钟模板</b>（3 热身 / 8 主题 / 5 复盘 / 4 重说）与<b>今日任务</b>（句型 10 句 · 写作 1 篇）。</p>
-        <p><b>顺序有讲究</b>：先复习到期词（记忆保质）→ 再学当前单元（输入新知）→ 立刻开口跟读（把刚学的说出来）→ 产出 1 篇（逼自己用出去）→ 最后复盘错题（把坑填上）。中间任何一步做完就算数，不用一次做完。</p>
+        <p><b>顺序有讲究</b>：先复习到期词（记忆保质）→ 再学当前单元（输入新知）→ 先听再跟读（听清再开口，把刚学的说出来）→ 产出 1 篇（逼自己用出去）→ 最后复盘错题（把坑填上）。中间任何一步做完就算数，不用一次做完。</p>
         <p><b>想自己选？</b>全站功能在 <a href="#/home">🗺 全站地图</a>页里，随便逛；这里是「不知道练什么就直接照做」的那一条路。</p>
       </div>
     </details>

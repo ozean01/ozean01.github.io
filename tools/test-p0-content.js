@@ -155,8 +155,13 @@ const knownRoutes = {};
 });
 /* 不以上述字面量形式出现的路由，显式列出（每条都要能说出为什么）：
    · #/units/placement、#/phonemes/listen —— 由课程页 / 音素页的 tab 状态拼出的深链；
-   · #/board —— 旧别名，在 app.js 的 REDIRECT_ROUTES 里以 `board: "today"` 形式存在（无 #/ 前缀）。 */
-const DEEP_LINK_ROUTES = ["#/units/placement", "#/phonemes/listen", "#/board"];
+   · #/board —— 旧别名，在 app.js 的 REDIRECT_ROUTES 里以 `board: "today"` 形式存在（无 #/ 前缀）；
+   · #/speech —— P21-B 起 app.js 里的 `"#/speech"` 字面量随「全站地图 · 开口说」落点
+     从 #/speech 改为 #/speak 一并消失，但该路由**仍然真实存在**：它是 MERGED_ALIAS 的别名
+     （`speech: { page: "speaking", tab: "speech" }` → 口语测评页的自由表达 tab），
+     且由 js/radar.js（四维雷达「自由表达」轴）与 js/speech.js 内的真实链接引用。
+     列在这里是补齐"已知路由宇宙"，不是放宽断言：路由不存在时这里加不进去。 */
+const DEEP_LINK_ROUTES = ["#/units/placement", "#/phonemes/listen", "#/board", "#/speech"];
 DEEP_LINK_ROUTES.forEach(function (r) { knownRoutes[r] = true; });
 function indexSrcForRoutesNav() { return read("index.html"); }
 const smokeRoutes = (smoke.match(/"#\/[\w\-/]*"/g) || []).map(function (s) { return s.replace(/"/g, ""); });

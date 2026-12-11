@@ -724,7 +724,7 @@
   var HOME_GOAL_KEY = "fte-home-goal";
   const HOME_ZONES = [
     { id: "today",    icon: "🎯", title: "今天怎么走", desc: "打开就知道今天练什么（全站唯一入口）", href: "#/today", act: "", tab: "" },
-    { id: "speak",    icon: "🎤", title: "开口说",     desc: "自由表达 · 跟读 · 四维 · AI 陪练 · 辨音", href: "#/speech", act: "" },
+    { id: "speak",    icon: "🎤", title: "开口说",     desc: "跟读 · 五阶段 · 四维 · AI 陪练 · 辨音", href: "#/speak", act: "" },
     { id: "learn",    icon: "📖", title: "学 · 记",     desc: "19 单元 · 单词卡 · 易错点 · 测验", href: "#/units", act: "" },
     { id: "write",    icon: "✍️", title: "写",          desc: "邮件场景写作 · 句型克隆", href: "#/write", act: "" },
     { id: "ops",      icon: "🧭", title: "实操",        desc: "四阶段 SOP · 单证 · 报关 · 风控 · 工具", href: "#/sop", act: "" },
