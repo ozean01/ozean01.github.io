@@ -195,11 +195,8 @@
   }
 
   /* ---------------- 跟读评分（发音 + 流利，ASR 判） ---------------- */
-  /* 把场景术语归一化成**可判定的术语单元**（P1-2）。旧实现三个致命口径问题：
-     ① `terms.indexOf(w)` 拿归一化后的词去比未归一化术语 → MOQ/Food Contact 永不命中；
-     ② 只按单词匹配 → 多词术语（trial batch / peel strength / declaration of conformity）全部
-        沉默，40% 权重里那些术语从未被计分；③ `near` 记满分 → 把「猜个大概」当成读对。
-     现在：先 norm，再把多词术语当作**连续词序列**在参考句中定位；只对真实出现的术语计分。 */
+  /* 术语归一成可判定单元（P1-2）：先 norm、多词术语当连续词序列定位，只对真实出现的计分；
+     旧实现拿归一词比未归一术语、只按单词匹配、near 记满分，已弃用（详见 CHANGELOG）。 */
   function termUnits(refText, terms) {
     const refWords = U().norm(refText).split(" ").filter(Boolean);
     const out = [];
@@ -222,10 +219,8 @@
     });
     return set;
   }
-  /* 术语词形命中分：精确 1 分、近似 0.5 分、漏读 0 分（与 js/score.js 的全站口径一致）。
-     P1-A（S04 V4）：本分**不是发音评分**，展示名统一为「跟读词形命中（ASR 转写，非发音）」。
-     **返回 null 表示「本句不适用」**——参考句里没有行业术语时不该给 0 分，
-     0 分会被用户读成「我术语全错」，也会把 40% 的权重压在一个不存在的维度上。 */
+  /* 术语词形命中分：精确 1 / 近似 0.5 / 漏读 0（与 score.js 同口径）；非发音评分。
+     返回 null = 本句无行业术语、不适用（不可给 0，否则占住不存在的 40% 权重）。 */
   function termScore(refText, matched, terms) {
     const units = termUnits(refText, terms);
     if (!units.length) return null;
@@ -926,6 +921,18 @@
   /* 数字或 null：Azure 缺项绝不写 0（0 会被当成一次真实测量） */
   function numOrNull(v) { return (typeof v === "number" && isFinite(v)) ? Math.round(v) : null; }
 
+  /* 输入同步（评分按钮解禁）：原来只有打字到 #e4Answer 却不写 state.answer，
+     按钮 disabled 又取决于 state.answer.trim()，导致打字/语音填入后按钮永远点不了
+     （grade() 实际读 DOM 值，所以回车能评分、点按钮没反应）。这里从 DOM 读值回写 state，
+     并即时切换按钮 disabled——不整页 render，避免输入框失焦。 */
+  function syncGradeBtn() {
+    const inp = document.getElementById("e4Answer");
+    if (!inp || !state) return;
+    state.answer = inp.value;
+    const btn = document.querySelector('[data-action="e4-grade"]');
+    if (btn && !state.scoring) btn.disabled = !(!!loadLLMCfg() && state.answer.trim());
+  }
+
   /* 麦克风把用户的话转成英文填入输入框 */
   let micRec2 = null;
   let micPending2 = false;   /* ★ micRequest 是异步的：双点会在两句 recognition 都启动后只剩一个句柄 */
@@ -945,7 +952,7 @@
       toast("🎙 正在听你说…说完自动填入");
       micRec2 = U().Player.recognize({
         lang: "en-US",
-        onResult: function (text, isFinal) { if (isFinal && inp) { inp.value = text; toast("🎙 已识别，可修改后点「AI 评分」"); } },
+        onResult: function (text, isFinal) { if (isFinal && inp) { inp.value = text; syncGradeBtn(); toast("🎙 已识别，可修改后点「AI 评分」"); } },
         onError: function (err) { toast(U().Player.recErrorText ? U().Player.recErrorText(err) : "识别已停止"); },
         onEnd: function () { micRec2 = null; }
       });
@@ -1253,6 +1260,10 @@
   document.addEventListener("keydown", function (e) {
     if (e.key === "Enter" && e.target && e.target.id === "e4Answer") { e.preventDefault(); grade(); }
   });
+  /* 打字时同步答案状态并即时解禁评分按钮（失焦/重渲染都不会影响：只切 disabled） */
+  document.addEventListener("input", function (e) {
+    if (e.target && e.target.id === "e4Answer") syncGradeBtn();
+  });
 
   /* 带 tag 的 hash（#/eval4/<tag>）在路由切换后让场景预选生效 */
   window.addEventListener("hashchange", function () {
@@ -1551,7 +1562,7 @@
     shadowAssess: shadowAssess,
     /* 供测试：解析 / 音素提示 / PCM 转换都是纯函数；_reset 把 Azure SDK 缓存清空以便桩件注入 */
     _diag: { parseAzFull: parseAzFull, tipForPhoneme: tipForPhoneme, pcm16k: pcm16k, azResultHtml: azResultHtml, offlineHtml: offlineHtml,
-      evalEngine: evalEngine, hasXfyun: hasXfyun, iseFromPcm: iseFromPcm,
+      evalEngine: evalEngine, hasXfyun: hasXfyun, iseFromPcm: iseFromPcm, syncGradeBtn: syncGradeBtn,
       _reset: function () { azureSDK = null; azureSDKLoading = null; } },
     /* 供「AI 陪练」四维评分按钮调用：带上场景 tag 与用户本场应答，跳到对应场景并预填 */
     entryPoint: function (tag, answer) {

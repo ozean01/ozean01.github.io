@@ -11,7 +11,10 @@
      iOS 配额吃紧时外壳可能被连带淘汰。
    更新流程：改动文件后把 CACHE 版本号 +1；新 SW 安装完成会通知页面弹「有新版本」。 */
 
-const CACHE = "fte-v173";   /* ★ v1.44.9 P21-D（目标与画像并链）：选工作目标即预置岗位画像（写进已有 progress.taskProfile，零新增存储键）；手改过画像则不再覆盖。第③④步的场景文案改为 tutor 里可点的真实场景名；test-today 加 12 条断言并做变异测试。PRECACHE 清单与指纹不变（69 条），CACHE fte-v172 → fte-v173。
+const CACHE = "fte-v174";   /* ★ v1.44.10 四维评分按钮解禁（评分回归修复）：
+                               真机复现「评分不能用了」——应答输入框打字或语音填入后，「✨ AI 评分」按钮始终 disabled、点了没反应（grade() 读 DOM 值，所以回车能评分、点按钮不行）。根因：按钮解禁条件看 state.answer，但输入从不写它。修复：eval4.js 加 syncGradeBtn()，从 DOM 回写 state 并即时切 disabled，绑 input 事件、语音回调同调；不整页重渲染避免失焦。新增 test-eval4-grade 门禁 8 条；eval4.js 压 2 段已归档历史注释减负，未抬体积上限。PRECACHE 清单与指纹不变（69 条），CACHE fte-v173 → fte-v174。
+
+                               —— 上一批：★ v1.44.9 P21-D（目标与画像并链）：选工作目标即预置岗位画像（写进已有 progress.taskProfile，零新增存储键）；手改过画像则不再覆盖。第③④步的场景文案改为 tutor 里可点的真实场景名；test-today 加 12 条断言并做变异测试。PRECACHE 清单与指纹不变（69 条），CACHE fte-v172 → fte-v173。
    ★ v1.44.8 P21-C（机制自洽）：目标「谈判签约」的写作建议原本指向不存在的「商务谈判」场景，改为站内真实存在的来信「土耳其客户压价」；删掉 GOAL_PLAN 里 6 个从未被读的 unit 死字段，storage-keys 注释改准；test-today 新增「建议可落地」与「死字段不许回来」两类断言（含变异测试）。PRECACHE 清单与指纹不变（69 条），CACHE fte-v171 → fte-v172。
    ★ v1.44.7 P21-B（信息架构修正）：今日第③步标题承认"听"、连听块加辨音/连读页内链接、地图「开口说」落点 #/speech → #/speak；PRECACHE 清单与指纹不变（69 条），CACHE fte-v170 → fte-v171。
    ★ v1.44.6 稳定性修复批：全面排错后修掉 20 处间歇性错误——
