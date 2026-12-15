@@ -179,7 +179,7 @@
     <div>
       <strong>软包装外贸英语</strong>
       <span class="footer-ver" id="appVersion">纯静态站点 · 无需服务器</span>
-      <p>你的学习数据只保存在本浏览器（localStorage），不会上传到本站任何服务器。联网功能会向下列服务商发送必要内容——发音朗读（Google 在线音源 / 微软 Azure）、语音识别与音素级评测（Google / 微软 Azure，发送你的录音）、AI 陪练与写作批改（你填写的服务商，默认 DeepSeek；可改为本机 Ollama 从而完全不出本机）、素材投料口抓取网页正文（r.jina.ai，只发送你粘贴的网址）。<b>逐项清单见 ⚙ 设置页「数据去向」。</b></p>
+      <p>你的学习数据只保存在本浏览器（localStorage），不会上传到本站任何服务器。联网功能会向下列服务商发送必要内容——发音朗读（Google 在线音源 / 微软 Azure；Edge 的 Online (Natural) 由微软云端合成）、语音识别与音素级评测（Google / 微软 Azure / 讯飞 ISE，发送你的录音）、AI 陪练与写作批改（你填写的服务商，默认 DeepSeek；可改为本机 Ollama 从而完全不出本机）、素材投料口抓取网页正文（r.jina.ai，只发送你粘贴的网址）。<b>逐项清单见 ⚙ 设置页「数据去向」。</b></p>
     </div>
     <div class="footer-tips">
       <span>💡 快捷键：单词卡界面按 <kbd>Space</kbd> 或 <kbd>Enter</kbd> 翻面（焦点在卡片上时）</span>
@@ -202,7 +202,7 @@
         <option value="azure">Azure 语音（微软神经人声 · 需填 Key）</option>
         <option value="google">Google 在线音源（遗留 · 不推荐，下版移除）</option>
       </select>
-      <p class="field-note"><b>【最省事·推荐】用 Microsoft Edge 打开本站</b>：保持「浏览器语音」，在下方「发音人」里选带 ⭐ 的 <b>Online (Natural)</b> 人声（或保留「自动选择」——它会优先选 ⭐ 在线神经人声），即可获得微软的<b>云端神经网络语音</b>（免费、无需 Key，需联网——被朗读的文本会上行到微软，见下方「🔍 数据去向」）；若一个 ⭐ 都没有，说明系统还没装英语语音：Windows 设置 → 时间和语言 → 语言和区域 → 英语(美国) 的「语言选项」→ 语音 → 添加语音，装完重启 Edge。若用 Chrome 想要同等音质，改选「Azure 语音」并填入下方 Key / Region（免费额度，质量旗舰）；「Google 在线音源」为非官方公开端点，无可用性承诺，常被限流或拦截，失败时会自动回退浏览器语音，故不再推荐。</p>
+      <p class="field-note"><b>【最省事·推荐】用 Microsoft Edge 打开本站</b>：保持「浏览器语音」，在下方「发音人」里选带 ⭐ 的 <b>Online (Natural)</b> 人声（或保留「自动选择」——它会优先选 ⭐ 在线神经人声），即可获得微软的<b>云端神经网络语音</b>（免费、无需 Key，需联网——被朗读的文本会上行到微软，见下方「🔍 数据去向」）；若一个 ⭐ 都没有，多是 Edge 还没拿到在线人声（联网后重开本页）；想离线也能读英文，可在 Windows 设置 → 时间和语言 → 语言和区域 → 英语(美国) 的「语言选项」→ 语音 → 添加语音，装完重启 Edge。若用 Chrome 想要同等音质，改选「Azure 语音」并填入下方 Key / Region（免费额度，质量旗舰）；「Google 在线音源」为非官方公开端点，无可用性承诺，常被限流或拦截，失败时会自动回退浏览器语音，故不再推荐。</p>
       <p class="field-note" id="engineQuality" style="margin-top:6px;font-weight:600"></p>
     </div>
     <div class="field" id="setAzureField" hidden>
@@ -235,7 +235,7 @@
         <option value="xfyun">讯飞语音评测 ISE（国内直连 · 兼容性与响应更快）</option>
         <option value="offline">关闭在线评测（只用离线判定，不联网）</option>
       </select>
-      <p class="field-note">这一项决定「跟读诊断」里那份录音交给谁打分。<b>两个引擎的分数是两套量表，本站不做换算、不做平均</b>；成绩历史里会分别标注来源（Azure / 讯飞 ISE）。改完这里不影响上方「朗读人声」的选择。</p>
+      <p class="field-note">这一项决定<b>在线音素级评测</b>把录音交给谁打分——包括跟读逐词诊断，以及四维口语实战里的「🔎 音素级评测」。<b>两个引擎的分数是两套量表，本站不做换算、不做平均</b>；成绩历史里会分别标注来源（Azure / 讯飞 ISE）。改完这里不影响上方「朗读人声」的选择。</p>
       <p class="field-note" id="paStatusNote" style="font-weight:600"></p>
       <div id="setXfyunFields" hidden>
         <label style="margin-top:10px">讯飞 · APPID（仅保存在本浏览器）</label>
@@ -249,7 +249,7 @@
           <span class="field-note" id="xfyunTestResult" style="display:inline-block;margin:0 0 0 8px"></span>
         </div>
         <p class="field-note">测试会用一段 1 秒的合成音走完整流程：能校出「APPID / Key / Secret 是否配对、账号是否开通、网络能否连上 ise-api.xfyun.cn」。因为不是真人朗读，评测结果本身必然被判低分/无效，<b>这是正常的</b>，只看是否返回结果而不报鉴权错。</p>
-        <p class="field-note" style="margin-top:8px"><b>开通三步</b>：① <a href="https://console.xfyun.cn" target="_blank" rel="noopener">console.xfyun.cn</a> → 创建应用 → 找到「语音评测（流式版）」并领取免费额度；② 应用详情页复制 <b>APPID / APIKey / APISecret</b> 三个值粘贴到上面；③ 三个值必须来自<b>同一个应用</b>，否则会报 10105 鉴权失败。<br>凭据只存在本浏览器的 localStorage，随请求走的只有 HMAC 签名；<b>APISecret 不会以明文发出</b>。另需注意：系统时间偏差超过 5 分钟也会报 10105。</p>
+        <p class="field-note" style="margin-top:8px"><b>开通三步</b>：① <a href="https://console.xfyun.cn" target="_blank" rel="noopener">console.xfyun.cn</a> → 创建应用 → 找到「语音评测（流式版）」并领取免费额度；② 应用详情页复制 <b>APPID / APIKey / APISecret</b> 三个值粘贴到上面；③ 三个值必须来自<b>同一个应用</b>，否则会报 10105 鉴权失败。<br>凭据只存在本浏览器的 localStorage，随请求走的是 <b>APPID、APIKey 与 HMAC-SHA256 签名</b>；<b>APISecret 只在本地参与算签名、不会以明文发出</b>。另需注意：系统时间偏差超过 5 分钟也会报 10105。</p>
       </div>
     </div>
     <div class="field">
@@ -298,7 +298,7 @@
         ⚙️ <b>它的工作方式决定了分数的性质</b>：识别返回的是<b>转写文本</b>，逐词分由站内把转写与参考句做文本比对得出——所以它是<b>发音清晰度的参考</b>，不是声学发音评分：口音重但能被识别的词一样会给高分（识别 ≠ 发音）。音素级评分请用下方「🎯 在线发音评测引擎」（Azure 或讯飞 ISE）。<br>
         📌 <b>推荐用 Edge 打开本站</b>：Edge 的识别走 Azure，<b>国内可达</b>；Chrome 的实现走 Google，国内通常连不上；火狐没有实现这个接口。<br>
         ⚠️ 拿不到识别时<b>照样能练</b>：跟读仍会给「回放你的 → 再放标准音」的 A/B 对照与音高曲线/节奏反馈，只是不出逐词分。<br>
-        <span style="color:var(--muted)">（2026-10-12 起本站<b>已移除本地离线识别</b>：实测那个小模型在行业术语上错得太多——`isocyanate` 会被听成 "isis i and eight"——给出的分会误导人。详见 README §6-8。）</span></p>
+        <span style="color:var(--muted)">（2026-10-12 起本站<b>已移除本地离线识别</b>：实测那个小模型在行业术语上错得太多——<code>isocyanate</code> 会被听成 "isis i and eight"——给出的分会误导人。详见 README §6-8。）</span></p>
     </div>
     <div class="field">
       <label>🔍 数据去向（P0-4 · 逐项如实列出）</label>
@@ -308,10 +308,12 @@
         · <b>发音朗读（浏览器语音）</b>：本地人声（如中文 Microsoft Huihui、英文 Microsoft Zira / David / Mark）在<b>本机合成，不出网</b>；Edge 的 <b>Online (Natural) 人声由微软云端合成</b>——被朗读的文本会上行到微软服务器（免 Key，但与 Azure 同域）。<br>
         · <b>发音朗读（Google 在线音源）</b> → <code>translate.google.com</code>：发送<b>被朗读的英文文本</b>。<br>
         · <b>发音朗读 / 音素级评测（Azure）</b> → <code>&lt;区域&gt;.tts.speech.microsoft.com</code>、<code>&lt;区域&gt;.stt.speech.microsoft.com</code>：发送<b>文本或你的录音</b> + 你填的订阅 Key。<br>
+        · <b>音素级评测（讯飞 ISE）</b> → <code>ise-api.xfyun.cn</code>：发送<b>你的录音</b> + 你填的 APPID 与 APIKey（与本地算出的 HMAC 签名一起放在连接 URL 里；APISecret 不发出）。<br>
         · <b>跟读评分 / 语音输入（浏览器在线识别）</b> → Google（Chrome）或 Azure（Edge）：发送<b>你的录音</b>（不发送文本）。<br>
         · <b>免按键通话的「🎧 插话打断」</b>（默认<b>关闭</b>，需你在 AI 陪练设置里手动开启）：开启后<b>AI 朗读期间麦克风保持开启</b>，用来判断你有没有开口；一旦判定开口就掐掉朗读。麦克风声音<b>只在本机做音量判定</b>；随后照常走上面的浏览器在线识别（录音上行到 Google/Azure），<b>不进本站服务器、不写盘</b>。不戴耳机时麦克风会收到扬声器，建议保持关闭。<br>
         · <b>AI 陪练 / 写作批改 / 四维 AI 判分 / 说我想说</b>：发送<b>对话与写作文本</b>到你选择的 <code>Base URL</code>（默认 <code>api.deepseek.com</code>；选 🖥 本地 Ollama 时一步都不出本机）。<br>
-        · <b>汇率查询</b> → <code>cdn.jsdelivr.net</code>：只取公开汇率表，不发送任何个人信息。<br>
+        · <b>汇率查询 / 导出 .xlsx（ExcelJS）/ 音素级评测的 Azure 语音 SDK</b> → <code>cdn.jsdelivr.net</code>：按需加载公开脚本与汇率表，不发送任何个人信息。<br>
+        · <b>🔬 音素深度诊断（wav2vec2 模型）</b> → <code>cdn.jsdelivr.net</code>（transformers.js）+ <code>huggingface.co</code>（模型，约 100–360MB，首次）：模型下载到你的浏览器，识别在本机进行，<b>不上传录音</b>。<br>
         · <b>素材投料口 · 粘贴网页链接</b> → <code>r.jina.ai</code>：发送<b>你粘贴的那个网址</b>以取回正文（学习数据与 Key 都不会带上）。<br>
         · <b>播客导入（RSS 订阅源 / 单集页面）</b> → <code>r.jina.ai</code>：发送<b>你粘贴的那个订阅源或页面网址</b>以取回 XML / 正文；音频直链由原始站点直接提供，本站不经手中转、不下载、不缓存。<br>
         关掉对应功能即可停止对应上行；本站不会在你没点的时候主动联网。<br>
@@ -328,7 +330,7 @@
         <button class="btn btn-outline btn-sm" data-action="data-csv-wrong">❗ 错题 CSV</button>
       </div>
       <input type="file" id="dataImportFile" accept=".json,application/json" hidden>
-      <p class="field-note">导出的 JSON 覆盖<b>全部可备份的学习记录</b>：掌握词（自评标记）、单词卡（FSRS，Free Spaced Repetition Scheduler 开源间隔重复算法，接受/产出两条调度线）、测验成绩、打卡与错题、SOP 勾选、学习走势、口语雷达原始分、自述语料库、写作作品、看板、水平自测基线、岗位任务画像、AI 陪练对话记录、精听闭环进度、连听听后测、偏好设置；换电脑或换浏览器时导入即可续学。<b>不含</b>上面「🔍 数据去向」说明的站内行为计数 <code>fte-trace-v1</code>（该项只写在本机、不随备份外流）。<b>不会导出任何 API Key</b>（AI 陪练配置与 Azure 订阅 Key 都被排除，导入时也不会写回）。词表 CSV 为「单词 / 音标 / 词性 / 中文 / 例句 / 例句翻译 / 单元」，可直接在 Anki 里「导入文件」建卡。</p>
+      <p class="field-note">导出的 JSON 覆盖<b>全部可备份的学习记录</b>：掌握词（自评标记）、单词卡（FSRS，Free Spaced Repetition Scheduler 开源间隔重复算法，接受/产出两条调度线）、测验成绩、打卡与错题、SOP 勾选、学习走势、口语雷达原始分、自述语料库、写作作品、看板、水平自测基线、岗位任务画像、AI 陪练对话记录、精听闭环进度、连听听后测、偏好设置等全部可备份项；换电脑或换浏览器时导入即可续学。<b>不含</b>上面「🔍 数据去向」说明的站内行为计数 <code>fte-trace-v1</code>（该项只写在本机、不随备份外流）。<b>不会导出任何凭据</b>（AI 陪练配置的 API Key、Azure 订阅 Key、讯飞 APPID / APIKey / APISecret 都被排除，导入时也不会写回）。词表 CSV 为「单词 / 音标 / 词性 / 中文 / 例句 / 例句翻译 / 单元 / 难度」，可直接在 Anki 里「导入文件」建卡。</p>
     </div>
     <div class="field">
       <label>💬 反馈（帮我们改得更好 · 不写库不联网）</label>
@@ -353,15 +355,15 @@
       <div class="field-note" style="line-height:1.85">
         <details class="td-why-box"><summary>第一次打开：三天上手路线</summary>
           <div class="td-why-body">
-            <p><b>第 1 天</b>：点顶部「🎯 测测起点」做一次水平自测 → 按结果自动定级 → 去「📅 今日」按五步走一遍（听 → 录 → 回放 → 标准音 → 对比）。</p>
+            <p><b>第 1 天</b>：打开「📚 课程」页，切到「🎯 测起点 · 该从哪学」标签做一次水平自测 → 按结果自动定级 → 去「📅 今日」按五步走一遍（复习到期词 → 学单元 → 听与跟读 → 写 1 篇 → 复盘错题）。</p>
             <p><b>第 2 天</b>：按工作场景用「🧭 实操 SOP」：先用哪个流程就点哪个（报价、单据、信用证…），每一步都带可朗读的英文句与「练」按钮。</p>
-            <p><b>第 3 天</b>：把真实的客户来信贴进「✉️ 真实业务邮件」照着回一封；写不出就先用模板句，再对照坑位说明改。</p>
+            <p><b>第 3 天</b>：进「✍️ 写作专区」→ 在「📨 真实来信」里选一封客户来信，照着回一封；写不出就先用模板句，再对照坑位说明改。</p>
           </div>
         </details>
         <details class="td-why-box"><summary>离线能做什么 / 不能做什么</summary>
           <div class="td-why-body">
             <p><b>能</b>（断网也能用）：课程词汇/短语/对话、单词卡、测验、听写、搜索、实操 SOP、错题与写作记录——外壳与课程数据都在本地缓存里。</p>
-            <p><b>需要联网</b>：发音朗读的在线音源（Edge 的 Online (Natural)、Google/Azure）、跟读评分与语音识别、AI 陪练与写作批改、汇率查询、素材投料口抓取网页。<b>浏览器语音的本地人声（名字里没有 Online/Natural 的）断网可用</b>；在线音源断网时会失败或自动回落，属预期，不是站点坏了。</p>
+            <p><b>需要联网</b>：发音朗读的在线音源（Edge 的 Online (Natural)、Google/Azure）、跟读评分与语音识别、音素级评测（Azure / 讯飞 ISE）、AI 陪练与写作批改、汇率查询、素材投料口抓取网页。<b>浏览器语音的本地人声（名字里没有 Online/Natural 的）断网可用</b>；在线音源断网时会失败或自动回落，属预期，不是站点坏了。</p>
             <p>本机打开的本地副本（快捷方式）同样按这个规则；首次没联网打开过，则离线包还没装好。</p>
           </div>
         </details>

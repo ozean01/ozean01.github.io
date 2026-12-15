@@ -11,7 +11,10 @@
      iOS 配额吃紧时外壳可能被连带淘汰。
    更新流程：改动文件后把 CACHE 版本号 +1；新 SW 安装完成会通知页面弹「有新版本」。 */
 
-const CACHE = "fte-v181";   /* ★ v1.44.17 设置页发音人列表随 voiceschanged 刷新 + 设置说明校对（用户实测：徽章叫选 ⭐ 但下拉没有 ⭐）：
+const CACHE = "fte-v182";   /* ★ v1.44.18 设置页说明彻底校对（逐条对源码，修掉 9 处不准确/过时）：
+                               ① 页脚数据清单补 讯飞 ISE（Google / 微软 Azure / 讯飞 ISE）；② 数据去向补「音素级评测（讯飞 ISE）→ ise-api.xfyun.cn」上行（录音 + APPID/APIKey/HMAC 签名，APISecret 不发出）；③ 讯飞凭据说明改准确（随请求走 APPID/APIKey/HMAC 签名，不再说「只有 HMAC 签名」）；④ 数据去向 jsDelivr 行补 导出 xlsx（ExcelJS）/ Azure 语音 SDK，并新增 wav2vec2 音素模型下载（本机识别不上传录音）；⑤ 在线评测引擎说明补四维口语实战「音素级评测」调用点；⑥ 备份说明补 讯飞 APPID/APIKey/APISecret 排除 + 「等全部可备份项」；⑦ 词表 CSV 列补「难度」；⑧ 离线清单补音素级评测；⑨ 三天上手路线改成真实入口（课程页「🎯 测起点 · 该从哪学」、写作专区「📨 真实来信」）与真实今日五步；另把 `isocyanate` 反引号改 <code>、⭐ 缺失时不再断言「系统没装英语语音」而改为「多为 Edge 还没拿到在线人声」。test-tts-p0p1 补 11 条断言。PRECACHE 清单与指纹不变（69 条），CACHE fte-v181 → fte-v182。
+
+                               —— 上一批：★ v1.44.17 设置页发音人列表随 voiceschanged 刷新 + 设置说明校对（用户实测：徽章叫选 ⭐ 但下拉没有 ⭐）：
                                setupSettings 监听 speechSynthesis voiceschanged，设置框开着时重填「发音人」下拉（保留当前选中）并重画音源质量徽章；人声异步到达（Edge 先给本地人声、在线 Natural 稍后）时不再出现「徽章让你选 ⭐、下拉里没有 ⭐」的错位。徽章文案改回实话：「浏览器已提供在线神经人声（⭐ 标记，需联网，首次出声可能等约 5 秒）」，不再说「本机已装有神经人声」。设置说明校对：删掉不存在的「Edge 设置 → 语音 → 首选发音」，改为站内「发音人选 ⭐ / 自动选择」+ Windows 装英语语音步骤；音素级指引同时提 Azure 与讯飞 ISE；「发音人」标签标明 ⭐ 需联网；本地人声例子补英文 Zira/David/Mark；Azure 音素级勾选说明覆盖「跟读逐词诊断 / 四维口语实战」。test-tts-quality 补 7 条断言、test-tts-p0p1 同步示例；两者登记进 test-all。PRECACHE 清单与指纹不变（69 条），CACHE fte-v180 → fte-v181。
 
                                —— 上一批：★ v1.44.16 Edge 在线人声等待放宽（实测首次出声约 5s）：
