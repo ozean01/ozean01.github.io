@@ -89,6 +89,26 @@ const P = global.window.Player;
 check("player.js Node 加载回归：watchdog 回调位与质量 API 仍在",
   P.onEngineIssue === null && P.onNoNeuralNotice === null &&
   typeof P.voiceQualityInfo === "function" && P.lastEngineIssue === null);
+/* 2026-12-15：用户截图反馈「我用的是 Edge，却被提示请用 Edge/Chrome 打开」 */
+check("no-local-voice 提示不再对 Edge 用户说「请用 Edge/Chrome 打开」",
+  typeof P.noLocalVoiceToast === "function" && !/请用 Edge\/Chrome 打开/.test(pSrc));
+(function () {
+  const desc = Object.getOwnPropertyDescriptor(global, "navigator");
+  try {
+    Object.defineProperty(global, "navigator", { value: { userAgent: "Mozilla/5.0 Edg/130.0" }, configurable: true });
+    const edgeT = P.noLocalVoiceToast();
+    Object.defineProperty(global, "navigator", { value: { userAgent: "Mozilla/5.0 Chrome/130.0" }, configurable: true });
+    const chromeT = P.noLocalVoiceToast();
+    check("行为：Edge UA 提示「你已在 Edge」并检查网络重试（仍含语音包指引）",
+      edgeT.indexOf("你已在 Edge") !== -1 && edgeT.indexOf("安装「英语（美国）」语音包") !== -1 && edgeT.indexOf("请用 Edge") === -1,
+      edgeT);
+    check("行为：Chrome UA 提示可换 Edge 打开", chromeT.indexOf("可换 Edge 打开") !== -1, chromeT);
+  } catch (e) {
+    check("行为：noLocalVoiceToast 浏览器分支可验证", false, String(e && e.message || e));
+  } finally {
+    if (desc) Object.defineProperty(global, "navigator", desc);
+  }
+})();
 
 /* ---------- ⑤ 行为验证（v1.39.1）：在线人声静默 → 本机人声重播同一句 ---------- */
 (async function () {

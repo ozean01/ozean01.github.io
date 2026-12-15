@@ -11,7 +11,10 @@
      iOS 配额吃紧时外壳可能被连带淘汰。
    更新流程：改动文件后把 CACHE 版本号 +1；新 SW 安装完成会通知页面弹「有新版本」。 */
 
-const CACHE = "fte-v178";   /* ★ v1.44.14 录音 0 字节修复（用户反馈「还没修复彻底」）：
+const CACHE = "fte-v179";   /* ★ v1.44.15 语音提示纠正（用户截图「我使用的EDGE浏览器」）：
+                               noLocalVoiceToast 按 UA 区分 Edge/Chrome/其他：不再对 Edge 用户说「请用 Edge/Chrome 打开」；Edge 提示「你已在 Edge；在线神经网络人声依赖网络…可检查网络后重试 / 安装英语（美国）语音包」；Chrome 提示可换 Edge 打开；保留 2.5s 降级与语音包指引。test-tts-batch2 补 3 条断言。PRECACHE 清单与指纹不变（69 条），CACHE fte-v178 → fte-v179。
+
+                               —— 上一批：★ v1.44.14 录音 0 字节修复（用户反馈「还没修复彻底」）：
                                真机实测录音 blob 为 0 字节 → decodeMonoPcm 返回 null → 逐词诊断报「录音解码失败」，在线 Azure/讯飞评测永远启动不了。根因：v1.44.6 stopRecording 先 chunks=[] 再 rec.stop()，而 ondataavailable 写外层 chunks，最后一块分片推进被清空的新数组。修复：startRecording 用局部 recChunks 捕获 ondataavailable。新增 test-rec-chunks 门禁 3 条 + 真机实测（blob 11686B / decode sr=48000 1.2s）。player.js 小改，未抬体积上限。PRECACHE 清单与指纹不变（69 条），CACHE fte-v177 → fte-v178。
 
                                —— 上一批：★ v1.44.13 评测配置自检（用户反馈「Azure/讯飞已经设置了」）：

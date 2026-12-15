@@ -100,7 +100,19 @@
     return "⚠️ 在线人声 2.5 秒没出声，已临时改用本机人声「" + ((info && info.to) || "") + "」。想在设置里固定用它：⚙ 设置 → 发音人";
   };
   Player.noLocalVoiceToast = function () {
-    return "⚠️ 在线人声没响，本机也没有可离线使用的英语人声——请用 Edge/Chrome 打开，或在系统里安装「英语（美国）」语音包；⚙ 设置 → 发音人 可查看当前可用人声";
+    const ua = (typeof navigator !== "undefined" && navigator.userAgent) || "";
+    const edge = /Edg\//.test(ua);
+    const chrome = /Chrome\//.test(ua) && !edge;
+    const other = !edge && !chrome;
+    return "⚠️ 在线人声 2.5 秒还没出声" +
+      (edge ? "（你已在 Edge；在线神经网络人声依赖网络，网络慢或被拦时会这样）" : "") +
+      "，本机也没有可离线使用的英语人声——" +
+      (other
+        ? "建议用 Edge/Chrome 打开，或在系统里安装「英语（美国）」语音包；"
+        : edge
+          ? "可检查网络后再点一次 🔊 重试，或在系统里安装「英语（美国）」语音包；"
+          : "可换 Edge 打开（在线人声走微软服务器，国内通常可达），或在系统里安装「英语（美国）」语音包；") +
+      "⚙ 设置 → 发音人 可查看当前可用人声";
   };
 
   /* ---------------- 听力口音开关（P7 · 借鉴 ENGSENCE 的双口音） ----------------
