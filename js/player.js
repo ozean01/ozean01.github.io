@@ -1044,10 +1044,15 @@
       };
       rec.onerror = function (ev) {
         const code = ev && ev.error ? ev.error : "error";
+        /* error 后浏览器仍会发一次 onend（属出错会话），必须吞掉，否则空文本
+           会当成识别结果出分、盖掉错误提示（评分看起来没反应或没内容）。 */
+        retrying = true;
         /* 网络抖动 / 未说话：自动重试一次，提升 VPN 场景稳定 */
         if (!stopped && retried < maxRetry && (code === "network" || code === "no-speech" || code === "aborted")) {
           retried++;
-          try { rec.start(); retrying = true; } catch (e) { /* fallthrough */ }
+          /* start() 在 error 回调里重启常抛 InvalidStateError，补报错 */
+          try { rec.start(); }
+          catch (e) { if (opts.onError) opts.onError(e); }
           return;
         }
         if (opts.onError) opts.onError(code);
@@ -1066,11 +1071,8 @@
     };
   };
 
-  /* ---------------- 免按键说话（VAD 静音自动断句 · P7 借鉴 HiKid 的本地对话闭环） ----------------
-     电话模拟 / 连续对话里最别扭的是「每说一句都要按一下」——真实通话不长这样。
-     这里在站内既有的在线识别之上加一层**能量阈值静音检测**：确认你说过话、之后静音够久，
-     就替你结束这一轮（等价于自动按了"停止"）。不引入本地模型、不换识别引擎、不改任何既有调用。
-     口径：宁晚停不早停（早停会吃掉半句），阈值/参数全部可调（环境差异靠 threshold 兜）。 */
+  /* 免按键说话（VAD 静音自动断句）：在线识别之上加能量阈值静音检测，说过话后静音够久就替你结束这一轮；
+     不改识别引擎/既有调用。宁晚停不早停，阈值可调（详见 CHANGELOG）。 */
   function vadNext(st, rms, opts) {
     const o = opts || {};
     const th = (typeof o.threshold === "number") ? o.threshold : 0.02;

@@ -11,7 +11,16 @@
      iOS 配额吃紧时外壳可能被连带淘汰。
    更新流程：改动文件后把 CACHE 版本号 +1；新 SW 安装完成会通知页面弹「有新版本」。 */
 
-const CACHE = "fte-v174";   /* ★ v1.44.10 四维评分按钮解禁（评分回归修复）：
+const CACHE = "fte-v175";   /* ★ v1.44.11 跟读评测评分修复（用户反馈「🎯 跟读评测没有评分」）：
+                               根因 v1.44.6 给 recognize 加的 no-speech/network 重试——在 error 回调里
+                               rec.start() 常抛 InvalidStateError（实例未回 idle），标志 retrying 没置位、
+                               错误被吞，紧随的 onend 带空文本出分 → 评分出不来。修复：error 后无条件置
+                               retrying 吞掉出错会话的 onend；重试 start 抛错补 onError；不可重试错误也吞
+                               onend（不再空分盖掉错误）。新增 test-asr-retry 门禁 3 条 + 真机端到端验证
+                               （no-speech 重试后正常出「术语词形命中 %」）。player.js 压 1 段历史注释减负，
+                               gzTotal 余量 218B，未抬上限。PRECACHE 清单与指纹不变（69 条），CACHE fte-v174 → fte-v175。
+
+                               —— 上一批：★ v1.44.10 四维评分按钮解禁（评分回归修复）：
                                真机复现「评分不能用了」——应答输入框打字或语音填入后，「✨ AI 评分」按钮始终 disabled、点了没反应（grade() 读 DOM 值，所以回车能评分、点按钮不行）。根因：按钮解禁条件看 state.answer，但输入从不写它。修复：eval4.js 加 syncGradeBtn()，从 DOM 回写 state 并即时切 disabled，绑 input 事件、语音回调同调；不整页重渲染避免失焦。新增 test-eval4-grade 门禁 8 条；eval4.js 压 2 段已归档历史注释减负，未抬体积上限。PRECACHE 清单与指纹不变（69 条），CACHE fte-v173 → fte-v174。
 
                                —— 上一批：★ v1.44.9 P21-D（目标与画像并链）：选工作目标即预置岗位画像（写进已有 progress.taskProfile，零新增存储键）；手改过画像则不再覆盖。第③④步的场景文案改为 tutor 里可点的真实场景名；test-today 加 12 条断言并做变异测试。PRECACHE 清单与指纹不变（69 条），CACHE fte-v172 → fte-v173。
