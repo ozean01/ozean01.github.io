@@ -631,7 +631,7 @@ pwsh -File tools/build-assets.ps1
 | 字幕 toast | `toastMsg` 唯一渲染出口改为**默认转义**，仅「点词查意」显式走 HTML（载入字幕时的文件名此前可注入） | `js/subtitle.js` |
 | CSP | 新增 `Content-Security-Policy`：**script-src 不含 `'unsafe-inline'`**（这才能让注入的内联处理器失效），保留 `'wasm-unsafe-eval'`（音素 IPA 用的是 wasm）与 `cdn.jsdelivr.net`（vendor 加载源）。为此把 index.html 里**唯一的 SW 注册内联脚本搬到 `js/pwa-init.js`**，全站不再有可执行内联脚本。⚠️ 第三轮一度为本地离线识别补过 `'unsafe-eval'`，先改为同源 worker 文件把它拿掉（§6-7），随后**该功能整体移除**（§6-8）——script-src 至今**不含** `'unsafe-eval'`，且已无任何理由需要它 | `index.html`、`js/pwa-init.js` |
 | 备份全覆盖 | 新建**存储键唯一权威注册表 `js/storage-keys.js`**（29 个 localStorage 键）。此前备份只覆盖 4 个键，SOP 勾选 / 学习走势 / 雷达原始分 / 自述语料库 / 写作作品 / 单证草稿 / 看板 / 自测基线**全部静默丢失**，而页面承诺「导入即可续学」。现在备份清单由注册表生成，并支持裸字符串键（`uk`/`all` 这类原先整类丢失） | `js/storage-keys.js`、`js/export.js` |
-| 凭据不外泄 | 备份**绝不包含** AI 陪练配置（`fte-tutor-cfg`）与 `progress.azureKey` 字段；导入时同样跳过，不写回 | `js/export.js` |
+| 凭据不外泄 | 备份**绝不包含** AI 陪练配置（`fte-tutor-cfg`）与 `progress` 里的 `azureKey`、`xfyunAppId` / `xfyunApiKey` / `xfyunApiSecret` 字段；导入时同样跳过，不写回 | `js/export.js` |
 | 隐私声明 | 设置页新增「🔍 数据去向」逐项表：哪个功能会向哪个域名发什么（含此前未披露的 `r.jina.ai` 网页抓取与录音上行），页脚同步 | `index.html` |
 | 首屏兜底 | 全部 56 个脚本加 `defer`；`#app` 加静态骨架（加载中不再白屏）；新增 `js/pwa-init.js` 安装**启动失败面板**——`app.js` 渲染成功后置 `window.FTE_BOOTED`，若始终未置位则显示可读的中文错误与重试按钮，并声明学习数据不受影响 | `index.html`、`js/pwa-init.js`、`js/app.js` |
 

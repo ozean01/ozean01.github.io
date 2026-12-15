@@ -31,6 +31,7 @@ const JOBS = [
   { cmd: "node", args: ["tools/test-eval4-grade.js"], gate: true, label: "四维评分按钮解禁：打字/语音填入后 AI 评分按钮即时可用（空/空格/无 Key 仍禁用）" },
   { cmd: "node", args: ["tools/test-asr-retry.js"], gate: true, label: "语音识别重试回调：start 抛错/不可重试错误报 onError 不空分出分，重试成功正常出分" },
   { cmd: "node", args: ["tools/test-eval-wrong-words.js"], gate: true, label: "跟读评分错词：列出非达标词（去重/音标/≈said）、逐词跟读重测与四维同口径练习入口" },
+  { cmd: "node", args: ["tools/test-pa-config.js"], gate: true, label: "在线评测配置：设置页凭据字段可见性/缺项提示、逐词诊断在线未启动原因、讯飞凭据不进备份" },
  { cmd: "node", args: ["tools/test-ise.js"], gate: true, label: "讯飞 ISE 第二评测引擎：XML 解析口径（音素分取 syll_score 而非 gwpp）/ dp_message 判错 / 无效录音 / 签名不外泄 Secret / 已并入 eval4" },
   { cmd: "node", args: ["tools/test-batch-b.js"],  gate: true,  label: "批次 B：可用性测试脚本 + 无后端反馈通道" },
   { cmd: "node", args: ["tools/test-budget.js"],  gate: true,  label: "性能预算：子资源数/JS gzip 总量/最大单文件（棘轮上限）+ CLS 骨架载体" },

@@ -738,6 +738,24 @@
     const eng = evalEngine();
     return eng === "xfyun" ? hasXfyun() : eng === "azure" ? hasAzurePA() : false;
   }
+  /* 在线评测为何没就绪（逐词诊断直接告诉用户缺什么，不再只显示“去设置配”） */
+  function paIssue() {
+    const p = getProgress() || {};
+    const eng = evalEngine();
+    if (eng === "offline") return "当前在线评测引擎设为「关闭在线评测」（⚙ 设置 → 发音）。";
+    const miss = [];
+    if (eng === "xfyun") {
+      if (!p.xfyunAppId) miss.push("APPID");
+      if (!p.xfyunApiKey) miss.push("APIKey");
+      if (!p.xfyunApiSecret) miss.push("APISecret");
+      if (!window.ISE || !window.ISE.assess) miss.push("ISE 模块未加载");
+      return miss.length ? "已选讯飞 ISE，但还缺：" + miss.join(" / ") + "（⚙ 设置 → 发音 → 讯飞 ISE）" : "";
+    }
+    if (!p.azureKey) miss.push("Key");
+    if (!p.azureRegion) miss.push("Region");
+    if (p.azurePA === false) miss.push("勾选「音素级发音评测」");
+    return miss.length ? "已选 Azure 音素级评测，但还缺：" + miss.join(" / ") + "（⚙ 设置 → 发音 → Azure 语音）" : "";
+  }
   /* 讯飞 ISE：PCM（已录好的同一份录音）→ 与 Azure 同构的结果对象 */
   function iseFromPcm(pcm, sr, text) {
     const p = getProgress();
@@ -1529,7 +1547,8 @@
       const eng = evalEngine();
       const canOnline = !d ? false : (eng === "xfyun" ? hasXfyun() : eng === "azure" ? hasAzurePA() : false);
       if (!canOnline) {
-        paint(offlineHtml(view, wc, tips, an));
+        const why = !d ? "录音解码失败，无法把这份录音交给在线引擎。" : paIssue();
+        paint(offlineHtml(view, wc, tips, an) + (why ? '<div class="sop-warn">⚠️ 在线评测未启动：' + esc(why) + "</div>" : ""));
         return { ok: true, engine: "offline", engineAttempted: null, engineUsed: "offline", wc: wc, tips: tips, an: an };
       }
       const label = engineLabel(eng);

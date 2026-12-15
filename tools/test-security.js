@@ -204,7 +204,7 @@ vm.runInContext(read("js/export.js"), ctx, { filename: "js/export.js" });
 
 /* 造一份「什么键都有值」的存储，其中两个含凭据 */
 const seed = {
-  "fte-progress-v1": JSON.stringify({ learned: { a: 1, b: 2 }, flash: { a: {} }, wrong: {}, coach: { streak: 3, total: 3600 }, azureKey: "SECRET-AZURE-KEY", azureRegion: "eastasia" }),
+  "fte-progress-v1": JSON.stringify({ learned: { a: 1, b: 2 }, flash: { a: {} }, wrong: {}, coach: { streak: 3, total: 3600 }, azureKey: "SECRET-AZURE-KEY", azureRegion: "eastasia", xfyunAppId: "SECRET-XF-APP", xfyunApiKey: "SECRET-XF-KEY", xfyunApiSecret: "SECRET-XF-SECRET" }),
   "fte-tutor-cfg": JSON.stringify({ apiKey: "SECRET-TUTOR-KEY", base: "https://api.deepseek.com" }),
   "fte-accent": "uk",
   "fte-subtitle-mode": "en",
@@ -231,9 +231,13 @@ if (pack) {
     });
   check("裸字符串键按 __raw 原样保留（" + "uk）", pack.data["fte-accent"] && pack.data["fte-accent"].__raw === "uk");
   check("progress 中的 azureKey 未进入备份", !pack.data["fte-progress-v1"] || pack.data["fte-progress-v1"].azureKey === undefined);
+  check("progress 中的讯飞凭据未进入备份",
+    !pack.data["fte-progress-v1"] || (pack.data["fte-progress-v1"].xfyunAppId === undefined &&
+      pack.data["fte-progress-v1"].xfyunApiKey === undefined && pack.data["fte-progress-v1"].xfyunApiSecret === undefined));
   check("凭据键 fte-tutor-cfg 未进入备份", keys.indexOf("fte-tutor-cfg") === -1);
   check("备份文本里不出现任何凭据明文",
-    captured.indexOf("SECRET-AZURE-KEY") === -1 && captured.indexOf("SECRET-TUTOR-KEY") === -1);
+    captured.indexOf("SECRET-AZURE-KEY") === -1 && captured.indexOf("SECRET-TUTOR-KEY") === -1 &&
+    captured.indexOf("SECRET-XF-KEY") === -1 && captured.indexOf("SECRET-XF-SECRET") === -1);
   check("备份声明了自己覆盖了多少类记录", typeof pack.keyCount === "number" && pack.keyCount >= 7, "keyCount=" + pack.keyCount);
 }
 

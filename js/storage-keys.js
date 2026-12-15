@@ -22,7 +22,7 @@
 
     /* 键可备份，但导出前必须删掉这些字段 */
     secretFields: {
-      "fte-progress-v1": ["azureKey"]
+      "fte-progress-v1": ["azureKey", "xfyunAppId", "xfyunApiKey", "xfyunApiSecret"]
     },
 
     keys: [

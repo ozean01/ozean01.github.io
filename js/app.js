@@ -138,10 +138,7 @@
         let merged = Object.assign(defaultProgress(), p);
         /* 版本化迁移：老数据自动升级到当前 schema（见 js/schema.js），未来加字段更安全 */
         if (window.FTE_SCHEMA && window.FTE_SCHEMA.migrate) merged = window.FTE_SCHEMA.migrate(merged);
-        /* ★ 启动崩溃修复：JSON 里显式的 null 会盖掉默认值（Object.assign 不做深合并），
-           例如手改/旧版本/坏备份带来的 {"learned":null} 会让 recordSnapshot()→totalLearned()
-           在 FTE_BOOTED 之前抛 TypeError，整站停在骨架 + 2.5 秒后误报「没能正常启动」。
-           所有应为对象的字段在这里统一归一，后续计数/写盘都不再需要各自判空。 */
+        /* 启动崩溃修复：JSON 里的 null 会盖掉默认值，统一归一为对象，后续无需各自判空。 */
         ["learned", "quizBest", "dict", "flash", "flashProd", "flashChunk", "done", "cando"].forEach(function (k) {
           if (!merged[k] || typeof merged[k] !== "object" || Array.isArray(merged[k])) merged[k] = {};
         });
@@ -339,10 +336,7 @@
   }
   function lastEval4Total() { const e = lastEval4(); return e ? e.total : null; }
 
-  /* 进度主键：内容键（P1-C2 预留，P2-G 消费）。现状 = 单元 id + 词序号。P2-G 起同一份内容可有多个
-     「入口 id」但内容键唯一：多条入口 id 映射到同一内容键、进度只记一次，否则同一单元被数两遍。
-     别名为空时两个函数都是恒等、行为逐字节不变，可零风险先落地；将来挂第二个入口 id 必须同时配
-     CONTENT_ID_ALIAS，否则 test-home.js 的 recordUnits().length === 19 会红。 */
+  /* 进度主键：内容键（P2-G）；别名映射 CONTENT_ID_ALIAS 保证同一内容只记一次（改动必须同步测试）。 */
   const CONTENT_ID_ALIAS = {};                    // 入口 id -> 内容 id，默认空
   function contentKeyOf(unitId) {                 // ① 单元 id → 内容键
     let k = String(unitId), seen = {};
@@ -1029,11 +1023,8 @@
     toast("已生成 " + cards.length + " 张易忘词复习卡" + (reinforce ? "（启用 3 天加急）" : ""));
     location.hash = "#/flash";
 
-  /* ---------------- 💬 台词入 SRS（批次 C1 · P3 遗留项重开）----------------
-     P3 评审曾记录「对话台词未入池：往返回合难切分」——现在听后测/闯关已天然把台词
-     切成可产出单元，切分难题实际已绕开。做法：一段对话 = 一组**产出性卡**
-     （正面中文台词 → 背面英文台词），走 FSRS flashProd 线，与单词卡两条线互不影响。
-     id 稳定（dlg-单元-对话-行号），重复进入复用同一张卡的排期。 */
+  /* 台词入 SRS（C1）：一段对话 = 一组产出性卡（中文台词→英文），走 flashProd 线；
+     id 稳定（dlg-单元-对话-行号），与单词卡互不影响。 */
   function startDialogueFlash() {
     const s = State.speak;
     if (!s || !s.dlg || !s.dlg.lines) { toast("先选一段对话再来"); return; }
@@ -1739,12 +1730,8 @@
     State.pendingHl = null;
   }
 
-  /* ---- 词级难度标注 ----
-     唯一来源：构建期生成的 js/difficulty-map.js（window.FTE_DIFF，词 -> {dif:易/中/难, dom:是否行业术语}）。
-     词级 dif/cefr 取自开放 CEFR 词汇画像（CEFR-J A1-B2 + Octanove C1-C2；A1/A2=易、B1=中、B2/C1/C2=难），
-     未收录的长词/复合词（多为行业术语）按词长+音节启发式兜底（cefr=null）；
-     dom 为行业术语性标注，与语言难度正交。缺失时（如未生成地图）回退到旧启发式正则。
-     口径的机器可读权威表述见 FTE_DIFF.difficultyBasis（含命中率与"不对齐外部量表"的声明）。 */
+  /* 词级难度标注：来自 js/difficulty-map.js（FTE_DIFF，dif/dom）；未收录词按词长+音节兜底，
+     缺失时回退启发式正则；权威口径见 FTE_DIFF.difficultyBasis。 */
   const FREQ_HIGH = /^(trade|export|import|buyer|seller|supplier|sample|contract|shipment|customs|tariff|offer|price|order|payment|goods|market|customer|company|business|product|quality|service|shipping|delivery|invoice|receipt|goods|email|phone|meeting|visit|factory|agent|discount|total|amount|money|address|name|date|time|week|month|year|office|trip|thank|welcome|please|confirm|ask|question|answer|problem|work|need|make|send|receive|pay|sign|check|call|show|come|buy|sell|pack|load|ship|start|finish|ready|free|clear|team|sales|quote|deal)$/i;
   const FREQ_TECH = /(adhesive|resin|prepolymer|isocyanate|polyol|polyurethane|polyether|polyester|polyamide|laminate|laminating|coating|corona|solventless|solvent-based|water-based|two-component|curing|hardener|catalyst|endothermic|exothermic|peel|delamination|retort|boil|pouch|spout|zipper|tonnage|bench-scale|certification|declaration|compliance|specification|tolerance|viscosity|solid|reactive|membrane|isocyanate|diisocyanate|catalyst|monomer|additive|plasticizer|extrusion|barrier|permeability|incoterms|documentary|letter-?of-?credit|tender|despatch|demurrage|incoterm|certificate)/i;
 
@@ -3082,12 +3069,8 @@
     const s = State.flash;
     if (!s || s.idx >= s.queue.length) return;
     const card = s.queue[s.idx];
-    /* 防重复提交（同一张卡只评一次）。
-       缺陷背景（浏览器实测）：焦点在评分按钮上按空格/回车时，浏览器会在
-       keydown 与 keyup 各派发一次 click，而评分按钮不带 disabled，
-       于是 gradeFlash 被调用两次 —— 实测一次按键连跳两张卡，统计与 FSRS 都被多记一次。
-       幂等键用「位置 + 卡片 id」：同一位置的第二次点击被忽略，
-       正常推进到下一张（idx 变了）不受影响。 */
+    /* 防重复提交（空格/回车可能触发两次 click）：幂等键 = 位置 + 卡片 id，
+       同一位置的第二次点击忽略，推进到下一张不受影响。 */
     if (s.lastGradedKey === s.idx + "@" + card.id) return;
     s.lastGradedKey = s.idx + "@" + card.id;
     Flashcards.grade(progress, card.id, rating, flashStoreKey(s));
@@ -4132,13 +4115,7 @@
       /* P29：点面板外部也收起（键盘 Esc 见下方 keydown）——否则面板会一直挂着挡内容。 */
       document.querySelectorAll("#mainNav details.nav-group[open]").forEach(function (g) { g.removeAttribute("open"); });
     }
-    /* 点卡片任意非按钮区域都能翻面。
-       .flash-card 原来是 div[data-action=flash-flip]，但卡片内部的元素自带 data-action
-       （按钮、跟读、评分），closest("[data-action]") 会先命中**里面那个**元素，
-       于是「点卡片翻面」只在卡片空白处有效；而卡片背面几乎全是按钮，
-       用户点背面很容易误触按钮或完全没反应——这正是「背面很不规范」的来源之一。
-       现在改为：卡片自身不带 data-action，用 closest(".flash-card") 判断；
-       点到的若是卡片内的按钮/链接/输入框则一律不翻面。 */
+    /* 点卡片空白处翻面（卡片自身不带 data-action；点内部按钮/链接/输入框一律不翻面）。 */
     const cardHit = e.target.closest && e.target.closest(".flash-card");
     if (cardHit && !e.target.closest("button, a, input, select, textarea, label")) {
       flashFlip(cardHit);
@@ -5418,9 +5395,31 @@
     const xfyunAppId = document.getElementById("setXfyunAppId");
     const xfyunApiKey = document.getElementById("setXfyunApiKey");
     const xfyunApiSecret = document.getElementById("setXfyunApiSecret");
+    const paStatusNote = document.getElementById("paStatusNote");
+    function paintPaStatus() {
+      if (!paStatusNote) return;
+      const v = paEngineSel ? paEngineSel.value : "azure";
+      if (v === "offline") { paStatusNote.textContent = "当前：已关闭在线评测（只做离线判定，不联网）。"; return; }
+      const miss = [];
+      if (v === "xfyun") {
+        if (!xfyunAppId || !xfyunAppId.value.trim()) miss.push("APPID");
+        if (!xfyunApiKey || !xfyunApiKey.value.trim()) miss.push("APIKey");
+        if (!xfyunApiSecret || !xfyunApiSecret.value.trim()) miss.push("APISecret");
+        paStatusNote.textContent = miss.length
+          ? "⚠️ 讯飞配置不完整，还缺：" + miss.join(" / ") + "（保存后才会生效）"
+          : "✅ 讯飞凭据已填全（点保存后生效）";
+        return;
+      }
+      if (!azureKey || !azureKey.value.trim()) miss.push("Key");
+      if (!azureRegion || !azureRegion.value.trim()) miss.push("Region");
+      if (azurePA && !azurePA.checked) miss.push("勾选「音素级发音评测」");
+      paStatusNote.textContent = miss.length
+        ? "⚠️ Azure 评测配置不完整，还缺：" + miss.join(" / ") + "（保存后才会生效）"
+        : "✅ Azure 评测配置已填全（点保存后生效）";
+    }
     function syncXfyunField() {
-      if (!xfyunFields) return;
-      xfyunFields.hidden = (paEngineSel && paEngineSel.value) !== "xfyun";
+      if (xfyunFields) xfyunFields.hidden = (paEngineSel && paEngineSel.value) !== "xfyun";
+      paintPaStatus();
     }
     /* 🌐 全英模式：显示偏好，与「听力口音」同一节奏——弹窗里只暂存，点「保存」才落库。
        它是 js/immerse.js 的偏好（键 fte-immerse），不写进 progress，也不影响任何学习数据。 */
@@ -5509,8 +5508,9 @@
       el.style.color = "var(--warn, #b45309)";
     }
     function syncAzureField() {
-      if (azureField) azureField.hidden = engineSel.value !== "azure";
+      if (azureField) azureField.hidden = !(engineSel.value === "azure" || (paEngineSel && paEngineSel.value === "azure"));
       paintEngineQuality();
+      paintPaStatus();
     }
     function open() {
       populateVoices();
@@ -5576,6 +5576,8 @@
       const label = progress.engine === "azure" ? "（Azure 神经人声）" : progress.engine === "google" ? "（Google，不稳定）" : "";
       if (progress.engine === "azure" && (!progress.azureKey || !progress.azureRegion)) {
         toast("⚠️ 请填写 Azure 区域的 Key 与 Region，否则会用浏览器语音");
+      } else if (progress.paEngine === "azure" && (!progress.azureKey || !progress.azureRegion || progress.azurePA === false)) {
+        toast("⚠️ 评测引擎选了 Azure，但 Key/Region 未填全或未勾选「音素级发音评测」——跟读诊断会退回离线判定");
       } else if (progress.paEngine === "xfyun" && (!progress.xfyunAppId || !progress.xfyunApiKey || !progress.xfyunApiSecret)) {
         toast("⚠️ 评测引擎选了讯飞，但 APPID / APIKey / APISecret 没填全——跟读诊断会退回离线判定");
       } else {
@@ -5721,9 +5723,13 @@
       else if (t.closest('[data-action="settings-test-native"]')) testNative();
       else if (t.closest('[data-action="settings-feedback"]')) exportFeedback();
     });
-    if (paEngineSel) paEngineSel.addEventListener("change", syncXfyunField);
-    azureKey.addEventListener("input", paintEngineQuality);
-    azureRegion.addEventListener("input", paintEngineQuality);
+    if (paEngineSel) paEngineSel.addEventListener("change", function () { syncXfyunField(); syncAzureField(); });
+    azureKey.addEventListener("input", function () { paintEngineQuality(); paintPaStatus(); });
+    azureRegion.addEventListener("input", function () { paintEngineQuality(); paintPaStatus(); });
+    if (azurePA) azurePA.addEventListener("change", paintPaStatus);
+    [xfyunAppId, xfyunApiKey, xfyunApiSecret].forEach(function (el) {
+      if (el) el.addEventListener("input", paintPaStatus);
+    });
   }
 
   /* ---------------- 启动 ---------------- */
@@ -5922,17 +5928,11 @@
      放在 renderRoute() 之后：渲染自身抛错时不该被判定为启动成功。 */
   window.FTE_BOOTED = true;
 
-  /* 首次上手导流：非阻塞横幅（替代原全屏 3 步引导）。依据 first-run / HCI 实践：首访引导应
-     不阻塞内容、可随时关闭、只推向真正的价值点（progressive disclosure）。P12 外部反馈
-     「找不到重点和如何开始」：原并排 2 个起点 + 今日页第 1 步 = 首屏 3 个并列「开始」，
-     现收敛为一个主行动（今日清单第 1 步），「测起点」降为横幅内文字链（30 秒、可选）。
-     点主行动 / 文字链 / ✕ 均写 fte-onboarded，此后不再显示。 */
+  /* 首次上手导流：非阻塞横幅，只推一个主行动（今日第 1 步），测起点为可选文字链；
+     点主行动/文字链/✕ 均写 fte-onboarded。 */
   function showOnboarding() {
-    /* localStorage 不可用（隐私模式 / 配额满 / 被策略禁用）时不许把启动流程带崩：
-       读不到 ⇒ 当作「没看过导流」，横幅照常出现（只是每次都会出现）；
-       写不进 ⇒ 只关掉当次横幅，不持久化。两处都静默降级，不抛错。
-       P0-13 起，读写走 bannerSeen/bannerMark：同一个 "fte-onboarded" 键里用标记集合
-       区分「导流横幅」与「微信提示」，两条横幅互不压制；旧值 "1" 仍读作「导流已处理」。 */
+    /* localStorage 不可用时不崩：读不到照常显示、写不进只关当次；bannerSeen/bannerMark 用
+       标记集合区分导流与微信提示（旧值 "1" 读作导流已处理）。 */
     if (bannerSeen("ob")) return;
     const header = document.getElementById("siteHeader");
     if (!header) return;
