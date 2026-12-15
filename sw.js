@@ -11,7 +11,10 @@
      iOS 配额吃紧时外壳可能被连带淘汰。
    更新流程：改动文件后把 CACHE 版本号 +1；新 SW 安装完成会通知页面弹「有新版本」。 */
 
-const CACHE = "fte-v177";   /* ★ v1.44.13 评测配置自检（用户反馈「Azure/讯飞已经设置了」）：
+const CACHE = "fte-v178";   /* ★ v1.44.14 录音 0 字节修复（用户反馈「还没修复彻底」）：
+                               真机实测录音 blob 为 0 字节 → decodeMonoPcm 返回 null → 逐词诊断报「录音解码失败」，在线 Azure/讯飞评测永远启动不了。根因：v1.44.6 stopRecording 先 chunks=[] 再 rec.stop()，而 ondataavailable 写外层 chunks，最后一块分片推进被清空的新数组。修复：startRecording 用局部 recChunks 捕获 ondataavailable。新增 test-rec-chunks 门禁 3 条 + 真机实测（blob 11686B / decode sr=48000 1.2s）。player.js 小改，未抬体积上限。PRECACHE 清单与指纹不变（69 条），CACHE fte-v177 → fte-v178。
+
+                               —— 上一批：★ v1.44.13 评测配置自检（用户反馈「Azure/讯飞已经设置了」）：
                                设置里「在线评测引擎」选 Azure 时 Azure Key/Region 字段也被显示（原来只在朗读引擎选 Azure 时显示，浏览器语音用户填不了）；设置页新增配置状态行 paintPaStatus（缺哪项直接写明）；保存时对 Azure 未填全/未勾选也警告；逐词诊断在线未启动时 paIssue() 指出具体缺项；讯飞 APPID/APIKey/APISecret 列入 secretFields 不进备份。新增 test-pa-config 门禁 16 条；压缩 app.js 历史注释减负，未抬体积上限。PRECACHE 清单与指纹不变（69 条），CACHE fte-v176 → fte-v177。
 
                                —— 上一批：★ v1.44.12 评分错词练习（用户反馈「实现评分及识别哪个单词发音不标准，并对应练习错误单词」）：

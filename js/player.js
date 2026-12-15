@@ -808,11 +808,15 @@
       navigator.mediaDevices.getUserMedia({ audio: true })
         .then(function (s) {
           stream = s;
-          chunks = [];
+          /* ★ 本次录音的分片数组用局部引用捕获：stopRecording 会先重置外层 chunks 再
+             rec.stop()，旧回调写外层变量会把最后一块（也是唯一一块）推进被清空的新数组，
+             导致 blob 为空、decodeMonoPcm 返回 null、在线评测全部被跳过。 */
+          const recChunks = [];
+          chunks = recChunks;
           lastPeak = 0;
           mediaRecorder = new MediaRecorder(s);
           mediaRecorder.ondataavailable = function (e) {
-            if (e.data && e.data.size > 0) chunks.push(e.data);
+            if (e.data && e.data.size > 0) recChunks.push(e.data);
           };
           mediaRecorder.start();
           if (typeof o.onLevel === "function") {
