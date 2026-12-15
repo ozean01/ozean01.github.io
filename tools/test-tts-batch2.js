@@ -45,6 +45,9 @@ check("speak 前解 Chrome「卡 paused」：paused 时先 resume()",
 check("本机没有可离线人声时给可执行指引（no-local-voice，不干等 7 秒）",
   /kind: "no-local-voice"/.test(pSrc) && appSrc.indexOf("no-local-voice") !== -1 &&
   /安装「英语（美国）」语音包/.test(pSrc) && /noLocalVoiceToast/.test(appSrc));
+/* 2026-12-15 实测：Edge Online Natural 首次出声约 5s；无本地人声可降级时不得 2.5s 就误报 */
+check("无本地人声可降级时放宽等待（2.5s→9s / 7s→12s），本地降级路径仍 2.5s",
+  /hasLocalFallback \? 7000 : 12000/.test(pSrc) && /hasLocalFallback \? 2500 : 9000/.test(pSrc));
 check("app 侧降级提示 30 秒去重（连听不刷屏）", appSrc.indexOf("_lastVoiceFallbackToast") !== -1 && appSrc.indexOf("onVoiceFallback") !== -1);
 check("app 侧 7 秒判死提示 30 秒去重（原语义不变）", appSrc.indexOf("_lastIssueToast") !== -1);
 

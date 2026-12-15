@@ -104,7 +104,7 @@
     const edge = /Edg\//.test(ua);
     const chrome = /Chrome\//.test(ua) && !edge;
     const other = !edge && !chrome;
-    return "⚠️ 在线人声 2.5 秒还没出声" +
+    return "⚠️ 在线人声等待后还没出声" +
       (edge ? "（你已在 Edge；在线神经网络人声依赖网络，网络慢或被拦时会这样）" : "") +
       "，本机也没有可离线使用的英语人声——" +
       (other
@@ -224,14 +224,14 @@
       u.volume = 1;
       /* Chrome 桌面版长时间朗读后会把 speechSynthesis 卡在 paused，之后所有 speak 静默不响 */
       try { if (window.speechSynthesis.paused) window.speechSynthesis.resume(); } catch (e) { /* 老浏览器忽略 */ }
-      /* 无声 watchdog（语音可靠性批次）：Online Natural 等在线人声依赖网络，首次加载/断网时
-         部分浏览器既不播也不报错（onstart/onerror 都不来）——静默失败比失败更糟。
-         7 秒未 started 就记 lastEngineIssue 并通知 UI（7 秒判死这一条保持原语义不变）。 */
+      /* 有本地人声可降级时 7s 判死、2.5s 降级；没有本地人声时（Edge 在线 Natural 首次出声
+         实测可达 ~5s，且无离线英语语音可换）放宽到 12s / 9s，避免误报和打断播放。 */
+      const hasLocalFallback = !!pickLocalVoice();
       const startTimer = setTimeout(function () {
         if (myTry !== trySeq || startedFlag || stopped) return;
         Player.lastEngineIssue = { at: Date.now(), engine: "native", kind: "no-start", voice: (v && v.name) || "", chunk: i };
         if (Player.onEngineIssue) { try { Player.onEngineIssue(Player.lastEngineIssue); } catch (e) { /* UI 回调不拖垮朗读 */ } }
-      }, 7000);
+      }, hasLocalFallback ? 7000 : 12000);
       /* v1.28.1：在线人声 2.5 秒一声没出 → 自动换成能出声的本机人声重播同一句。
          这是「点 🔊 完全没声音」的主因（在线音源被拦/断网时浏览器不报错）。
          重播的前提是「一个字都还没出来」，因此不存在双声。 */
@@ -251,7 +251,7 @@
         if (Player.onVoiceFallback) { try { Player.onVoiceFallback(Player.lastVoiceFallback); } catch (e) { /* ignore */ } }
         try { window.speechSynthesis.cancel(); } catch (e) { /* ignore */ }
         speakPart(i, local, true);
-      }, 2500);
+      }, hasLocalFallback ? 2500 : 9000);
       timers.push(startTimer);
       timers.push(fbTimer);
       u.onstart = function () { if (myTry !== trySeq) return; startedFlag = true; clearTimers(); if (opts.onstart) opts.onstart(i, total); };

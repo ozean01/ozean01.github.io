@@ -11,7 +11,10 @@
      iOS 配额吃紧时外壳可能被连带淘汰。
    更新流程：改动文件后把 CACHE 版本号 +1；新 SW 安装完成会通知页面弹「有新版本」。 */
 
-const CACHE = "fte-v179";   /* ★ v1.44.15 语音提示纠正（用户截图「我使用的EDGE浏览器」）：
+const CACHE = "fte-v180";   /* ★ v1.44.16 Edge 在线人声等待放宽（实测首次出声约 5s）：
+                               有本地人声可降级时仍 2.5s 降级 / 7s 判死；没有本地人声时（Edge 只暴露 Online Natural、且本机无 OneCore 英语语音）放宽到 9s 才提示 no-local-voice、12s 才判死，不再 2.5s 误报/打断播放；onnEngineIssue no-start 文案改为不误导（不提本地人声）。test-tts-batch2 补断言。PRECACHE 清单与指纹不变（69 条），CACHE fte-v179 → fte-v180。
+
+                               —— 上一批：★ v1.44.15 语音提示纠正（用户截图「我使用的EDGE浏览器」）：
                                noLocalVoiceToast 按 UA 区分 Edge/Chrome/其他：不再对 Edge 用户说「请用 Edge/Chrome 打开」；Edge 提示「你已在 Edge；在线神经网络人声依赖网络…可检查网络后重试 / 安装英语（美国）语音包」；Chrome 提示可换 Edge 打开；保留 2.5s 降级与语音包指引。test-tts-batch2 补 3 条断言。PRECACHE 清单与指纹不变（69 条），CACHE fte-v178 → fte-v179。
 
                                —— 上一批：★ v1.44.14 录音 0 字节修复（用户反馈「还没修复彻底」）：

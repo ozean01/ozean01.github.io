@@ -235,7 +235,7 @@
       if (Player._lastIssueToast && now - Player._lastIssueToast < 30000) return;
       Player._lastIssueToast = now;
       if (issue && issue.kind === "no-local-voice") { toast(Player.noLocalVoiceToast()); return; }
-      toast("⚠️ 在线人声 7 秒未出声（可能断网或音源未就绪）——可在 ⚙ 设置点「试听当前发音人」排查，或改用本地人声");
+      toast("⚠️ 在线人声一直没出声（可能断网或音源未就绪）——可联网后重试，或到 ⚙ 设置 → 发音人 换一个可用人声");
     };
     Player.onEngineFallback = function () {
       /* 在线音源一旦失败就永久切回浏览器语音，避免每句都失败/反复提示 */
