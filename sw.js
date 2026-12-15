@@ -11,7 +11,10 @@
      iOS 配额吃紧时外壳可能被连带淘汰。
    更新流程：改动文件后把 CACHE 版本号 +1；新 SW 安装完成会通知页面弹「有新版本」。 */
 
-const CACHE = "fte-v180";   /* ★ v1.44.16 Edge 在线人声等待放宽（实测首次出声约 5s）：
+const CACHE = "fte-v181";   /* ★ v1.44.17 设置页发音人列表随 voiceschanged 刷新 + 设置说明校对（用户实测：徽章叫选 ⭐ 但下拉没有 ⭐）：
+                               setupSettings 监听 speechSynthesis voiceschanged，设置框开着时重填「发音人」下拉（保留当前选中）并重画音源质量徽章；人声异步到达（Edge 先给本地人声、在线 Natural 稍后）时不再出现「徽章让你选 ⭐、下拉里没有 ⭐」的错位。徽章文案改回实话：「浏览器已提供在线神经人声（⭐ 标记，需联网，首次出声可能等约 5 秒）」，不再说「本机已装有神经人声」。设置说明校对：删掉不存在的「Edge 设置 → 语音 → 首选发音」，改为站内「发音人选 ⭐ / 自动选择」+ Windows 装英语语音步骤；音素级指引同时提 Azure 与讯飞 ISE；「发音人」标签标明 ⭐ 需联网；本地人声例子补英文 Zira/David/Mark；Azure 音素级勾选说明覆盖「跟读逐词诊断 / 四维口语实战」。test-tts-quality 补 7 条断言、test-tts-p0p1 同步示例；两者登记进 test-all。PRECACHE 清单与指纹不变（69 条），CACHE fte-v180 → fte-v181。
+
+                               —— 上一批：★ v1.44.16 Edge 在线人声等待放宽（实测首次出声约 5s）：
                                有本地人声可降级时仍 2.5s 降级 / 7s 判死；没有本地人声时（Edge 只暴露 Online Natural、且本机无 OneCore 英语语音）放宽到 9s 才提示 no-local-voice、12s 才判死，不再 2.5s 误报/打断播放；onnEngineIssue no-start 文案改为不误导（不提本地人声）。test-tts-batch2 补断言。PRECACHE 清单与指纹不变（69 条），CACHE fte-v179 → fte-v180。
 
                                —— 上一批：★ v1.44.15 语音提示纠正（用户截图「我使用的EDGE浏览器」）：

@@ -19,7 +19,7 @@ const appSrc = read("js/app.js");
 
 /* ---------- P0：数据去向与离线清单的事实修正 ---------- */
 check("数据去向：浏览器语音区分本地人声（不出网）与 Online (Natural)（微软云端合成上行）",
-  html.indexOf("本地人声（如 Microsoft Huihui）在<b>本机合成，不出网</b>") !== -1 &&
+  html.indexOf("本地人声（如中文 Microsoft Huihui、英文 Microsoft Zira / David / Mark）在<b>本机合成，不出网</b>") !== -1 &&
   html.indexOf("Online (Natural) 人声由微软云端合成") !== -1 &&
   html.indexOf("被朗读的文本会上行到微软服务器") !== -1);
 check("错误陈述「在本机合成，不出网」（不区分人声）已移除",

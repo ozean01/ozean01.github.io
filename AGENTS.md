@@ -11,6 +11,7 @@
 产物就是 `index.html` + `js/` + `css/`，`python -m http.server 8000` 或 GitHub Pages / Cloudflare Pages 即可跑；
 PWA 离线可用（`sw.js` 手写 sw，无 Workbox）。
 - 本项目任务默认在当前工作线内完成，不要转派给“软包装外贸网站” Bot；只有用户明确要求跨 Bot 时才协调。
+- 本站的「评分」默认指跟读的「🎯 跟读评测」（语音识别逐词打分）；「四维 AI 评分」与测验分数是另外的入口。用户说「评分不能用」时，先确认是哪个入口，不要默认按四维 AI 评分处理。
 
 **先跑一次基线**（在仓库根目录）：
 
@@ -45,7 +46,7 @@ node tools/prepush-check.js   # 发布前：工作区干净 + 预缓存清单未
 | `sw.js` | PRECACHE 清单 + `CACHE` 版本号（改动预缓存文件必须 +1） |
 | `tools/` | 全部门禁（`test-*.js` / `audit-*.js` / `check-*.js`）与 `test-all.js` |
 | `docs/` | 性能基线、可用性脚本、复听评估等记录 |
-- **推送/发布**：放行后先打 tag 再推 `main` 与 tags，`git ls-remote` 核对远端指向；超时/后台化的命令先核对实际退出与输出，不要误报 403 或凭据失效；只有确认认证失败才向用户要 token，经临时凭据文件使用、用后立即删除，绝不打印或写入仓库。
+- **推送/发布**：放行后先打 annotated tag 再推 `main` 与 tags，`git ls-remote` 核对远端指向；Git 推送成功不等于线上生效——GitHub Pages 部署有几十秒延迟，要等一会儿再抽查线上 `sw.js` 的 `CACHE` 与 `pwa-init.js` 的 `FTE_VERSION` 确认；部署 workflow 失败时不要直接重跑旧 run（会累积同名 `github-pages` artifact 导致 deploy-pages 报 Multiple artifacts），改用 workflow_dispatch 触发全新部署；超时/后台化的命令先核对实际退出与输出，不要误报 403 或凭据失效；只有确认认证失败才向用户要 token，经临时凭据文件使用、用后立即删除，绝不打印或写入仓库。
 
 ## 4. 典型任务清单
 

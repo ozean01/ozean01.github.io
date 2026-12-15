@@ -40,6 +40,7 @@ check("目标人声选择顺序与 pickVoice 同口径（manual > accent > 全�
 
 /* ---------- ③ 设置页接线 ---------- */
 const appSrc = read("js/app.js");
+const html = read("index.html");
 check("设置页徽章 paintEngineQuality：三引擎分级 + 缺语音环境处理",
   /function paintEngineQuality/.test(appSrc) &&
   appSrc.indexOf("神经网络 ✓") !== -1 &&
@@ -49,16 +50,37 @@ check("Azure 分支讲清 Key/Region 配对与免费额度", appSrc.indexOf("0.5
 check("Chrome 升级路径两条（Edge 零成本 / Azure 旗舰）",
   appSrc.indexOf("换 Edge 打开本站") !== -1 && appSrc.indexOf("Azure 语音」填 Key") !== -1);
 check("本机有神经人声时引导选 ⭐（而不是空喊升级）", appSrc.indexOf("选 ⭐ 标记的那一个") !== -1);
+check("⭐ 提示讲清是在线神经人声（不再说「本机已装有神经人声」）",
+  appSrc.indexOf("本机已装有神经人声") === -1 &&
+  appSrc.indexOf("浏览器已提供在线神经人声") !== -1 &&
+  appSrc.indexOf("需联网") !== -1);
+check("设置页监听 voiceschanged：人声异步到达后重填发音人下拉并重画徽章（避免「叫你选 ⭐ 却没有 ⭐」）",
+  /speechSynthesis\.addEventListener\("voiceschanged", function \(\) \{[\s\S]{0,220}populateVoices\(\);[\s\S]{0,120}paintEngineQuality\(\);/.test(appSrc));
 check("发音人下拉按 voiceScore 排序并加 ⭐ 标注",
   appSrc.indexOf("Player.voiceScore(b) - Player.voiceScore(a)") !== -1 &&
   /natural\|online\|neural\|premium\|enhanced/i.test(appSrc));
 check("native 试听接线（testNative 固定商务句 + speakNative 直达）",
   /function testNative/.test(appSrc) && appSrc.indexOf('data-action="settings-test-native"') !== -1 &&
   appSrc.indexOf("walk you through our quotation") !== -1);
-check("Azure Key/Region 输入实时联动徽章", /azureKey\.addEventListener\("input", paintEngineQuality\)/.test(appSrc));
+check("引擎说明改用站内真路径（发音人选 ⭐ / 自动选择），不再写不存在的「Edge 设置 → 语音 → 首选发音」",
+  html.indexOf("在 Edge 设置 → 语音 → 首选发音设为 Online (Natural)") === -1 &&
+  html.indexOf("在下方「发音人」里选带 ⭐ 的") !== -1 &&
+  html.indexOf("保留「自动选择」——它会优先选 ⭐ 在线神经人声") !== -1 &&
+  html.indexOf("若一个 ⭐ 都没有") !== -1);
+check("没有 ⭐ 时给出系统语音包安装路径（Windows 设置 → 时间…→ 语音 → 添加语音）",
+  html.indexOf("语言和区域 → 英语(美国) 的「语言选项」→ 语音 → 添加语音") !== -1 &&
+  html.indexOf("装完重启 Edge") !== -1);
+check("ASR 说明的音素级指引同时覆盖 Azure 与讯飞 ISE（不再只写 Azure 发音评测）",
+  html.indexOf("音素级评分请用下方「🎯 在线发音评测引擎」（Azure 或讯飞 ISE）") !== -1);
+check("发音人标签标注 ⭐ = 在线神经人声（需联网）",
+  html.indexOf("发音人（浏览器语音时生效；⭐ = 在线神经人声，需联网）") !== -1);
+check("Azure PA 勾选说明覆盖「跟读逐词诊断 / 四维口语实战」（与 eval4 的逐词诊断实际调用一致）",
+  html.indexOf("（跟读逐词诊断 / 四维口语实战）") !== -1);
+check("Azure Key/Region 输入实时联动徽章与评测状态行",
+  /azureKey\.addEventListener\("input", function \(\) \{ paintEngineQuality\(\); paintPaStatus\(\); \}\)/.test(appSrc) &&
+  /azureRegion\.addEventListener\("input", function \(\) \{ paintEngineQuality\(\); paintPaStatus\(\); \}\)/.test(appSrc));
 
 /* ---------- ④ index.html 与文案诚实 ---------- */
-const html = read("index.html");
 check("index.html 有徽章容器 #engineQuality 与试听按钮", html.indexOf('id="engineQuality"') !== -1 && html.indexOf('data-action="settings-test-native"') !== -1);
 check("页脚过时文案已替换（不再宣称「使用浏览器自带的语音合成」）",
   html.indexOf("发音使用浏览器自带的语音合成") === -1 &&

@@ -5503,7 +5503,7 @@
         return;
       }
       el.textContent = info.hasNeural
-        ? "🔊 当前音源质量：普通本地音（人声：" + info.name + "）——本机已装有神经人声，在上方「发音人」里选 ⭐ 标记的那一个即可升级"
+        ? "🔊 当前音源质量：普通本地音（人声：" + info.name + "）——浏览器已提供在线神经人声（⭐ 标记，需联网，首次出声可能等约 5 秒），在上方「发音人」里选 ⭐ 标记的那一个即可升级"
         : "🔊 当前音源质量：普通本地音（人声：" + info.name + "）——升级两条路：① 换 Edge 打开本站（首选发音设为 Online (Natural)，零成本）；② 下方选「Azure 语音」填 Key（旗舰）";
       el.style.color = "var(--warn, #b45309)";
     }
@@ -5730,6 +5730,18 @@
     [xfyunAppId, xfyunApiKey, xfyunApiSecret].forEach(function (el) {
       if (el) el.addEventListener("input", paintPaStatus);
     });
+    /* 人声列表异步就绪（Edge 可能先只给本地人声、在线 ⭐ 人声稍后才到）：
+       设置页开着时收到 voiceschanged 要重填「发音人」下拉并重画徽章，否则会出现
+       徽章让你选 ⭐、下拉里却没有 ⭐ 的错位（2026-12-16 用户实测）。 */
+    if (window.speechSynthesis && window.speechSynthesis.addEventListener) {
+      window.speechSynthesis.addEventListener("voiceschanged", function () {
+        if (modal.hidden) return;
+        const keep = voiceSel.value;
+        populateVoices();
+        voiceSel.value = keep;
+        paintEngineQuality();
+      });
+    }
   }
 
   /* ---------------- 启动 ---------------- */
