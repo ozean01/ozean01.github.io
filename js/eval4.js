@@ -494,7 +494,8 @@
     <div class="eval-transcript" style="margin-top:6px">识别到：${esc(ev.transcript) || "（未识别到语音）"}</div>
     ${noTerm ? '<div class="eval-hint">ℹ️ 本句参考句里<b>没有</b>行业术语，因此「跟读词形命中」不计分，综合分按其余维度加权。</div>' : ""}
     <div class="eval-hint">💡 ${ev.hint}</div>
-    ${termGuardHtml(ev, scene)}`;
+    ${termGuardHtml(ev, scene)}
+    ${(U().wrongWordsHtml ? U().wrongWordsHtml(ev) : "")}`;
   }
 
   function answerStepHtml(scene, s, hasLLM) {

@@ -11,7 +11,14 @@
      iOS 配额吃紧时外壳可能被连带淘汰。
    更新流程：改动文件后把 CACHE 版本号 +1；新 SW 安装完成会通知页面弹「有新版本」。 */
 
-const CACHE = "fte-v175";   /* ★ v1.44.11 跟读评测评分修复（用户反馈「🎯 跟读评测没有评分」）：
+const CACHE = "fte-v176";   /* ★ v1.44.12 评分错词练习（用户反馈「实现评分及识别哪个单词发音不标准，并对应练习错误单词」）：
+                               跟读评分结果（evalResultHtml 及四维 refEvalHtml）新增「需要练的词」清单：列出
+                               matched 里 near/miss 词（去重、带音标、显示 ≈误识别），每词有 🔊 听标准音与
+                               🎯 练这个词（Player.speak→Player.recognize→evaluateSpeech 单词级重测，可重试）。
+                               新增 test-eval-wrong-words 门禁 15 条；app.js 压 6 段历史注释减负，未抬体积上限。
+                               PRECACHE 清单与指纹不变（69 条），CACHE fte-v175 → fte-v176。
+
+                               —— 上一批：★ v1.44.11 跟读评测评分修复（用户反馈「🎯 跟读评测没有评分」）：
                                根因 v1.44.6 给 recognize 加的 no-speech/network 重试——在 error 回调里
                                rec.start() 常抛 InvalidStateError（实例未回 idle），标志 retrying 没置位、
                                错误被吞，紧随的 onend 带空文本出分 → 评分出不来。修复：error 后无条件置

@@ -295,12 +295,8 @@
     return !!progress.done[u.id] || unitPct(u) >= UNIT_DONE_PCT;
   }
 
-  /* ---- 出口能力的「证据」判定（P1-3）----
-     问题：单元「完成」只看词汇 80% 或手动标记，与 js/outcomes.js 的能力断言**零耦合**——
-     用户可零产出标完 19 个单元，页面照样宣称「能独立回复 8D 客诉」。承诺与证据必须连上。
-     口径（宁可不认，不误认）：按该单元断言的 anchor 精确匹配站内真实产出物——
-     sop → fte-sop-v1 里该步被勾选；eval4 → 四维历史里有同一场景（标题精确相等）；
-     write → 作品集里有同一场景/同一封来信（有独立稿时额外标注）。**手动「标记完成」永不算证据**。 */
+  /* 出口能力「证据」判定（P1-3）：sop 看勾选、eval4 看同标题历史、write 看同场景稿件；
+     手动「标记完成」永不算证据（宁可不认，不误认）。 */
   function readLS(key) { try { return JSON.parse(localStorage.getItem(key)); } catch (e) { return null; } }
   function outcomeEvidence(u) {
     const items = (window.FTE_OUTCOMES && window.FTE_OUTCOMES.items) || {};
@@ -1023,12 +1019,8 @@
       queue: cards,                      // 强制包含全部选中词（不按是否到期过滤）
       idx: 0,
       stats: { known: 0, unknown: 0 },
-      /* deck/prod/hadCards 三个字段必须补齐：会话中途点「⇄ 切换牌型 / 切到产出档」时，
-         restartFlashWithCurrentUnit 会带着这些字段重开会话。缺了 deck 时 flashStoreKey
-         会落到 flashProd 线，缺了 hadCards 时空态会走完成态（说「已全部掌握」）。
-         旧版这里三个字段全缺，且 unit.id 是合成值 "atrisk"（不在 DATA.units 里），
-         于是切档时 getUnit("atrisk") → undefined → unitWords(u) 抛
-         "Cannot read properties of undefined (reading 'map')"，整页切换失败。 */
+      /* deck/prod/hadCards 必须补齐：切档会带着字段重开会话，缺字段会走错线或空态；
+         旧版缺这三个字段导致切档时 getUnit("atrisk") 抛错、整页切换失败。 */
       deck: "word",
       prod: flashProdMode,
       hadCards: cards.length > 0,
@@ -1501,11 +1493,8 @@
     </div>`;
   }
 
-  /* ================= 出口能力断言（P1-B）=================
-     数据源：js/outcomes.js（window.FTE_OUTCOMES）。断言说「学完你能做什么」，难度角标说
-     「措辞好不好读」——两者在这张卡上**并列显示、互不替换**（门禁 3），所以三者各占一行、
-     各用各的 class，且断言块**不读进度、不看是否已完成**（练没练完都能看到目标）。
-     渲染契约：**存在即渲染，缺失即静默不渲染**——没登记的单元不落占位文案（见 outcomes.js 头注释）。 */
+  /* 出口能力断言（P1-B）：数据来自 js/outcomes.js；与难度角标并列、不读进度；
+     存在才渲染，缺失即静默（约定见 outcomes.js 头注释）。 */
   const OUTCOMES = (window.FTE_OUTCOMES && window.FTE_OUTCOMES.items) || {};
   const OUTCOMES_BASIS = (window.FTE_OUTCOMES && window.FTE_OUTCOMES.basis) ||
     "课程层出口能力（本站自述，不构成任何等级认定）";
@@ -1596,11 +1585,7 @@
   }
 
   function renderUnits() {
-    /* M = 已完成单元数（单元内已掌握词汇达 UNIT_DONE_PCT，或手动标记，每单元只计一次）。
-       判定复用 unitDone()，本页不另写判定式（口径唯一，见 UNIT_M_BASIS）。计数与分母都走
-       recordUnits()：P2-G 若给同一内容挂多个入口 id，分子分母必须一起去重，否则会出现大分母失真。
-       写法分子在前（「已完成 M / N 单元」）：全站既有进度语句一律分子在前，把总数放首位会成为
-       唯一例外，且与本页路径 chip 顺序冲突（t2 §1.2 写法②）。 */
+    /* M = 已完成单元数（复用 unitDone()，计数与分母走 recordUnits()；写法分子在前）。 */
     const doneCount = recordUnits().filter(unitDone).length;
     app.innerHTML = `
     <div class="page-head">
@@ -2178,13 +2163,8 @@
     });
   }
 
-  /* ============ 🎤 跟读闭环（不需要语音识别就成立）+ 可选逐词评分 ============
-     来历：两轮反馈（「只有系统播放、没有跟读评分」→「跟读放出的仍是系统声音」）。
-     根因：repeat 的跟读窗口从开始朗读算起，录音在朗读结束前就开录、把标准音录了进去；
-     离线识别小模型在行业术语上错得太多，2026-10-12 已整体移除（见 README §6-8）。
-     现行闭环五步可见：听标准音 → 录音中（电平+计时+「⏹ 我说完了」）→ 回放你的 →
-     再放标准音 → 对比评分。口径：开录前硬停一切 TTS；逐词分走浏览器识别（Edge 走 Azure）；
-     没有识别能力也照样给节奏/音量反馈，并把「要拿逐词分该怎么办」写清楚 —— 绝不假装评了分。 */
+  /* 跟读闭环：听标准音 → 录音（电平+「⏹ 我说完了」）→ 回放 → 标准音 → 对比诊断；
+     开录前硬停 TTS；逐词分走浏览器识别（Edge 走 Azure）；没识别能力也给节奏/音量反馈，不假装评分。 */
   function shadowBoxFor(el) {
     const anchor = el.closest(".word-row, .phrase-row, .flash-card, .dict-row, .dlg-line") || el.parentElement || el;
     let box = anchor.nextElementSibling;
@@ -2427,7 +2407,8 @@
         return;
       }
       box2.innerHTML = '<div class="field-note">🎯 想要「逐词命中分」也可以：语音识别只能听实时麦克风，需要你<b>再读一遍</b>' +
-        '（识别≠发音，这是参考分，不是发音分）。上面的逐词诊断已经用你刚才那份录音做完了。</div>' +
+        '（识别≠发音，这是参考分，不是发音分）。上面的逐词诊断已经用你刚才那份录音做完了。' +
+        '评分后会把读得不标准的词列出来，点「🎯 练这个词」可逐个跟读重测。</div>' +
         '<button class="btn btn-soft btn-sm" data-action="shadow-asr-eval" data-text="' + esc(text) + '" data-rate="' + rate +
         '">🎯 再读一遍并给词形命中分</button>' +
         '<button class="btn btn-soft btn-sm" data-action="shadow-save-rec" data-text="' + esc(text) + '" title="把这份录音存成 WAV 文件（16-bit 单声道），用于跟读切分参数真人校准">' +
@@ -3896,7 +3877,74 @@
       (ev.transcript
         ? '<div class="eval-transcript">识别到：' + esc(ev.transcript) + "</div>"
         : "") +
-      '<div class="eval-hint">💡 ' + hint + "</div>";
+      '<div class="eval-hint">💡 ' + hint + "</div>" +
+      wrongWordsHtml(ev);
+  }
+
+  /* 评分后列出「需要练的词」= matched 里近音/漏读的词（去重），每词可听标准音 +
+     单独跟读重测。口径同 evaluateSpeech（ASR 词形命中参考分，非声学发音分）。 */
+  function wrongWordsHtml(ev) {
+    if (!ev || !ev.transcript) return "";
+    const seen = {}, list = [];
+    ev.matched.forEach(function (m) {
+      if (m.errType === "ok" || seen[m.w]) return;
+      seen[m.w] = 1; list.push(m);
+    });
+    if (!list.length) return "";
+    const rows = list.map(function (m) {
+      const lw = window.Phonemes && window.Phonemes.findWord ? window.Phonemes.findWord(m.w) : null;
+      const ipa = lw && lw.ipa ? lw.ipa : "";
+      return '<span style="display:inline-flex;align-items:center;gap:4px;margin:2px 8px 2px 0;flex-wrap:wrap">' +
+        '<b>' + esc(m.w) + '</b>' +
+        (ipa ? ' <span style="color:var(--muted);font-size:12px">' + esc(ipa) + '</span>' : '') +
+        (m.said ? ' <span class="eval-said">≈' + esc(m.said) + '</span>' : '') +
+        '<button class="btn btn-outline btn-sm" data-action="drill-word" data-word="' + esc(m.w) + '" data-ipa="' + esc(ipa) + '" title="先听标准音，再跟读这个词">🎯 练这个词</button>' +
+        '<button class="btn btn-outline btn-sm" data-action="drill-say" data-word="' + esc(m.w) + '" title="听标准读音">🔊</button>' +
+        '</span>';
+    }).join("");
+    return '<div class="eval-wrong" style="margin-top:8px;padding:8px 10px;border:1px solid var(--line);border-radius:9px">' +
+      '<div style="font-weight:700;font-size:13px;margin-bottom:4px">❌ 需要练的词（' + list.length + ' 个）—— 点「🎯 练这个词」逐个跟读重测</div>' +
+      '<div>' + rows + '</div><div class="eval-drill" style="margin-top:6px"></div></div>';
+  }
+
+  /* 单个错词练习：听标准音 → 跟读一次 → 单词级词形命中分（复用同一口径）。 */
+  function drillWord(el) {
+    const word = String(el.getAttribute("data-word") || "").trim();
+    const wrap = el.closest ? el.closest(".eval-wrong") : null;
+    const box = wrap ? wrap.querySelector(".eval-drill") : null;
+    if (!word || !box) return;
+    if (State.drillRec) { try { State.drillRec.stop(); } catch (e) { /* ignore */ } State.drillRec = null; }
+    const ipa = el.getAttribute("data-ipa") || "";
+    const show = function (html) { box.hidden = false; box.innerHTML = html; };
+    const label = '<b>' + esc(word) + '</b>' + (ipa ? ' <span style="color:var(--muted);font-size:12px">' + esc(ipa) + '</span>' : '');
+    const retry = '<div style="margin-top:4px;display:flex;gap:6px;flex-wrap:wrap">' +
+      '<button class="btn btn-outline btn-sm" data-action="drill-word" data-word="' + esc(word) + '" data-ipa="' + esc(ipa) + '">🔁 再练一次</button>' +
+      '<button class="btn btn-outline btn-sm" data-action="drill-say" data-word="' + esc(word) + '">🔊 听标准音</button></div>';
+    show('🎯 ' + label + '：先听标准音，然后跟读这个词…（在线识别）');
+    Player.speak(word, {
+      rate: 0.9,
+      onend: function () {
+        Player.micRequest().then(function () {
+          State.drillRec = Player.recognize({
+            lang: "en-US", maxMs: 2500,
+            onError: function (err) { State.drillRec = null; show('🎯 ' + label + '：没拿到识别结果（' + esc(micMsg(err)) + '）。' + retry); },
+            onEnd: function (t) {
+              State.drillRec = null;
+              if (!t) { show('🎯 ' + label + '：没有识别到语音，请靠近麦克风重读一次。' + retry); return; }
+              const ev = evaluateSpeech(word, t);
+              const ok = ev.acc >= 80;
+              show((ok ? '✅ ' : '❌ ') + label + (ok ? ' 读对了！' : ' 还没读准：识别到「' + esc(t) + '」') +
+                '（词形命中 ' + ev.acc + '%）' + retry);
+            }
+          });
+          if (!State.drillRec) show('🎯 ' + label + '：语音识别不可用（推荐 Edge 打开本站）。' + retry);
+        }).catch(function (err) { show('🎯 ' + label + '：' + esc(micMsg(err)) + retry); });
+      }
+    });
+  }
+  function drillSay(el) {
+    const w = String(el.getAttribute("data-word") || "").trim();
+    if (w) Player.speak(w, { rate: 0.9 });
   }
 
   function evalLine(li) {
@@ -4174,6 +4222,8 @@
       /* 2026-10-11 使用反馈：跟读（不需要识别，火狐也能用）与评测（需要识别）分开 */
       case "shadow": shadowRun(el); break;
       case "shadow-eval": shadowEval(el); break;
+      case "drill-word": drillWord(el); break;
+      case "drill-say": drillSay(el); break;
       /* v1.42.0：语音识别参考分改成**按钮触发**——它只能听实时麦克风，必须再读一遍；
          默认不再自动弹，避免把「再读一次」当成流程必需（用户反馈的直接来源）。 */
       case "shadow-asr-eval": shadowAsrEval(el); break;
@@ -5686,6 +5736,7 @@
     evaluateSpeech: evaluateSpeech,
     wordSimilar: wordSimilar,
     wordOverlap: wordOverlap,
+    wrongWordsHtml: wrongWordsHtml,
     getProgress: function () { return progress; },
     saveProgress: saveProgress,
     Player: Player,
@@ -5761,14 +5812,8 @@
     window.MistakesPage.init({ State: State, esc: esc, toast: toast, renderRoute: renderRoute, app: app });
   }
 
-  /* 运行环境感知（P0-13）：微信内置浏览器横幅 + 在线/离线横幅。
-     为什么加：全仓原对 `MicroMessenger` 与 online/offline 监听 0 命中，而目标用户最常从
-     「手机微信里点同事发的链接」进入；两处失效都表现为「点了没反应」，用户只会认为网站坏了。
-     口径：不新增导航/路由，微信横幅复用 index.html「📱 在微信里打开」说法、离线横幅复用
-     js/sop.js「当前离线…联网后再试」的判断（navigator.onLine），两条都插在 #siteHeader 之后，
-     因此每个路由都看得到。关闭状态沿用已登记键 "fte-onboarded"（kind:pref），值改为逗号标记集
-     `ob`=导流横幅已处理、`wx`=微信提示已关，旧值 "1" 读作 `ob`（向后兼容）。本批未写入任何
-     未登记键（评审若要独立键，应登记 `fte-env-hint`）。 */
+  /* 运行环境感知（P0-13）：微信内置浏览器横幅 + 在线/离线横幅（插在 #siteHeader 后，所有路由可见；
+     关闭状态复用 fte-onboarded，ob/wx 标记，旧值 1 读作 ob）。 */
   const BANNER_KEY = "fte-onboarded";
   function bannerSeen(kind) {
     let raw = "";
