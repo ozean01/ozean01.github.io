@@ -3077,6 +3077,7 @@
     /* 3=认识 4=秒答 记掌握；1=忘了 2=模糊 记未掌握 */
     const known = rating >= 3;
     if (known) s.stats.known++; else s.stats.unknown++;
+    try { if (window.StudyLog) window.StudyLog.item("单词卡", 1, { known: known ? 1 : 0 }); } catch (e) { /* ignore */ }
     /* 错题权重：忘了(1)/模糊(2) → 累加该词错误次数，供“错题优先复习”用 */
     if (!known) {
       if (!progress.wrong) progress.wrong = {};
@@ -3381,6 +3382,7 @@
     if (!s) return;
     if (s.idx + 1 >= s.questions.length) {
       const uids = s.uid || null;
+      try { if (window.StudyLog) window.StudyLog.item("智能测验", s.questions.length, { right: s.correct }); } catch (e) { /* ignore */ }
       if (uids) {
         const key = "u" + uids.join("-");
         const acc = Math.round(s.correct / s.questions.length * 100);
@@ -3832,6 +3834,7 @@
 
   function evalResultHtml(target, transcript) {
     const ev = evaluateSpeech(target, transcript);
+    try { if (ev.transcript && window.StudyLog) window.StudyLog.item("跟读评测", 1, { acc: ev.acc }); } catch (e) { /* ignore */ }
     const cls = ev.acc >= 80 ? "sc" : ev.acc >= 50 ? "sm" : "sb";
     const nearN = ev.matched.filter(function (m) { return m.errType === "near"; }).length;
     const plainN = ev.matched.filter(function (m) { return m.errType === "ok"; }).length;
@@ -4734,6 +4737,7 @@
       c.lastDate = t; c.today = 0;
     }
     c.today += (n || 1); c.total += (n || 1);
+    try { if (window.StudyLog) window.StudyLog.credit(n || 1); } catch (e) { /* 记录失败不拖垮计时 */ }
     /* P3：当天一有分钟数就记进活跃日台账（全站时长的唯一入口在这里，
        所以「今日」五步清单、写作/句型、看板 都会自动获得热力图与徽章） */
     activeDaysMark();
@@ -4791,6 +4795,7 @@
     const g = studioGoal();
     if (kind === "patterns") g.patterns.done = Math.min(g.patterns.target, g.patterns.done + 1);
     else if (kind === "write") g.write.done = Math.min(g.write.target, g.write.done + 1);
+    try { if (window.StudyLog) window.StudyLog.item(kind === "write" ? "写作" : "句型", 1); } catch (e) { /* ignore */ }
     /* 每日台账：供「本周本地自测」按周汇总 */
     const t = coachToday();
     if (!progress.studioDays) progress.studioDays = {};
@@ -4805,7 +4810,10 @@
   window.CoachBridge = {
     goal: studioGoal,
     done: studioDone,
-    credit: coachAddSecs,
+    credit: function (secs, label) {
+      coachAddSecs(secs);
+      if (label && window.StudyLog) { try { window.StudyLog.item(label, 1); } catch (e) { /* ignore */ } }
+    },
     text: function () {
       const g = studioGoal();
       return "今日目标：🧩 句型 " + g.patterns.done + "/" + g.patterns.target + " · ✍️ 写作 " + g.write.done + "/" + g.write.target;
@@ -5302,6 +5310,8 @@
     </div>
 
     ${localReportHtml()}
+
+    ${window.StudyLog ? window.StudyLog.html() : ""}
 
     <div class="card" style="margin-top:14px">
       <div class="chat-head"><span>⏱ 每日 20 分钟训练（带倒计时）</span>

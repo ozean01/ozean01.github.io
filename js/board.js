@@ -107,7 +107,7 @@
   function creditCoach(minutes) {
     /* CoachBridge.credit(n) 累计「秒」到 连续打卡/今日/累计 并维护 streak；之后主动存档一次 */
     if (window.CoachBridge && window.CoachBridge.credit) {
-      window.CoachBridge.credit(Math.max(30, (minutes || DEFAULT_MIN) * 60));
+    window.CoachBridge.credit(Math.max(30, (minutes || DEFAULT_MIN) * 60), "本周看板");
       saveProgress();
     }
   }

@@ -572,7 +572,7 @@
   }
 
   function credit(secs) {
-    try { if (window.CoachBridge && window.CoachBridge.credit) window.CoachBridge.credit(secs || 60); } catch (e) { /* ignore */ }
+  try { if (window.CoachBridge && window.CoachBridge.credit) window.CoachBridge.credit(secs || 60, "音素专项"); } catch (e) { /* ignore */ }
   }
 
   /* ---------------- 渲染 ---------------- */

@@ -169,7 +169,7 @@
 
   /* 练习计时入账（连续打卡 / 今日时长 / 热力图），与写作/句型共用同一套统计 */
   function credit(secs) {
-    try { if (window.CoachBridge && window.CoachBridge.credit) window.CoachBridge.credit(secs || 120); } catch (e) { /* ignore */ }
+  try { if (window.CoachBridge && window.CoachBridge.credit) window.CoachBridge.credit(secs || 120, "说我想说"); } catch (e) { /* ignore */ }
   }
 
   /* ---------------- ① AI 转地道英文 ---------------- */

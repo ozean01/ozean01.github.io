@@ -36,6 +36,7 @@ const JOBS = [
   { cmd: "node", args: ["tools/test-tts-quality.js"], gate: true, label: "音源质量感知：设置页徽章/发音人 ⭐ 标注/voiceschanged 刷新/试听接线" },
   { cmd: "node", args: ["tools/test-tts-batch2.js"], gate: true, label: "语音可靠性：在线人声回退/提示按 UA 分档/Edge 在线等待放宽" },
   { cmd: "node", args: ["tools/test-tts-p0p1.js"], gate: true, label: "设置页诚实性：数据去向区分本地/在线人声、口音口径、说明与实现一致" },
+  { cmd: "node", args: ["tools/test-studylog.js"], gate: true, label: "学习记录：每次时长/内容/客观评价（记账口径·空闲分次·上限·诚实评价·接线）" },
  { cmd: "node", args: ["tools/test-ise.js"], gate: true, label: "讯飞 ISE 第二评测引擎：XML 解析口径（音素分取 syll_score 而非 gwpp）/ dp_message 判错 / 无效录音 / 签名不外泄 Secret / 已并入 eval4" },
   { cmd: "node", args: ["tools/test-batch-b.js"],  gate: true,  label: "批次 B：可用性测试脚本 + 无后端反馈通道" },
   { cmd: "node", args: ["tools/test-budget.js"],  gate: true,  label: "性能预算：子资源数/JS gzip 总量/最大单文件（棘轮上限）+ CLS 骨架载体" },

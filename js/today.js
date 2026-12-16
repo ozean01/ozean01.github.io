@@ -58,21 +58,8 @@
     return { due: due, total: total };
   }
 
-  /* ---------------- 明天会发生什么（P6 · 明日锚点） ----------------
-     为什么需要它（评估发现 G-03）：站内所有回访钩子（中断回归 / 复测提醒 / 本周新料）
-     **都是 pull 型**——只有用户自己打开 #/today 才看得到；而 sw.js 没有 push 监听，
-     纯静态站也确实做不了推送。于是"回来的决定"完全没有着力点。
-     但**离开的那一刻**是用户还在场、且不需要任何后端的唯一位置：现在那里只给了两个
-     "再干点别的"链接（口语测评 / 说我想说），没有一句关于明天的话。
-     本区块做三件小事，都复用站内既有数据，不新增存储键、不新增导航/路由/第 6 步：
-       ① 一句可被验证的"明天第一件事"（到期词数 / 当前单元）
-       ② 生成一个**日历提醒**（.ics，本地生成，不上传任何东西）
-       ③ 一段可复制的提醒文本（剪贴板不可用时的兜底）
-
-     纪律（沿用中断回归的克制口径，不做"催作业"）：
-       · 只陈述事实，不加"别放弃""要坚持"这类话；
-       · **不承诺效果**（日历里只写"5 分钟起步"，不写"坚持 30 天口语变流利"）；
-       · 不做人格判断，也不把明天说成义务。 */
+  /* 明天会发生什么（P6 · 明日锚点）：离开那一刻给「明天第一件事」+ .ics 日历提醒 + 可复制文本；
+     只陈述事实、不承诺效果、不做人格判断；复用站内数据，不新增存储键/导航/路由。 */
   function dueWithin(prog, fromTs, toTs) {
     /* 区间语义：**[fromTs, toTs) 左闭右开**。调用方传 [明天 00:00, 后天 00:00) →
        "今天 23:59:59.999"不算、"明天 00:00:00.000"算、"后天 00:00:00.000"**不算**。
@@ -184,16 +171,7 @@
     }
   }
 
-  /* ---------------- 明天会发生什么（P6 · 明日锚点） ----------------
-     为什么需要它（评估发现 G-03）：站内所有回访钩子（中断回归 / 复测提醒 / 本周新料）
-     都是 pull 型——只有用户自己打开 #/today 才看得到；而 sw.js 没有 push 监听，
-     纯静态站也确实做不了推送。但**离开的那一刻**是用户还在场、且不需要后端的唯一位置：
-     现在那里只给了两个"再干点别的"链接，没有一句关于明天的话。
-     本区块做三件小事，复用站内既有数据，不新增存储键、不新增导航/路由/第 6 步：
-       ① 一句可被验证的"明天第一件事"（到期词数 / 当前单元）
-       ② 生成一个日历提醒（.ics，本地生成，不上传任何东西）
-       ③ 一段可复制的提醒文本（剪贴板不可用时的兜底）
-     纪律（沿用中断回归的克制口径）：只陈述事实、不承诺效果、不做人格判断。 */
+  /* 同上：dueWithin 与 ics/文本生成用；区间 [fromTs, toTs) 左闭右开。 */
   function dueWithin(prog, fromTs, toTs) {
     /* 区间语义：**[fromTs, toTs) 左闭右开**。调用方传 [明天 00:00, 后天 00:00) →
        "今天 23:59:59.999"不算、"明天 00:00:00.000"算、"后天 00:00:00.000"**不算**。
@@ -380,12 +358,8 @@
     return u || { id: 1, title: "第 1 单元", icon: "📘", dialogues: [] };
   }
 
-  /* ---------------- 🎯 岗位任务画像（ESP needs analysis）----------------
-     由来（外部方法论对标 2026-10-24）：ESP 教学法的标准工作流是「需求分析 → 围绕真实
-     岗位任务设计 → 任务型评估」。本站「测起点」测的是 CEFR 水平，但从不问「你的工作里
-     哪几件事最常发生」。这里补上第一块：多选岗位任务 → 驱动「今日」的单元推荐与
-     AI 实战关卡的推荐（通识 App 结构性做不到，垂直站的护城河）。
-     口径：画像只影响**推荐顺序**，不锁死任何内容；不选则维持默认顺序。 */
+  /* 🎯 岗位任务画像（ESP needs analysis）：多选岗位任务 → 驱动今日单元与实战关卡推荐；
+     只影响推荐顺序，不锁死内容，不选则维持默认顺序。 */
   const PROFILE_TASKS = [
     { k: "quote", label: "询盘与报价" },
     { k: "order", label: "催单与跟单" },
@@ -431,13 +405,8 @@
     return { unit: best, score: bestScore, matched: matched };
   }
 
-  /* ---------------- 发音提醒（行为设计） ----------------
-     一线教师评审的判断：「学员分不清 /θ/ /s/ **不是不懂口型，而是不练**」。
-     所以光把高危音讲清楚没用——**得让它在日常动作里出现**。
-     做法：从用户**自己错过的词**（progress.wrong）反查它们含哪些高危音，
-     在「今日」上给一条**有证据、可点进去**的提示。
-     没有证据（还没错过词 / 只错一两个）就不显示，避免变成永远挂着的装饰。
-     高危音组与分词器都取自 js/phonemes.js，不另建一套数据。 */
+  /* 发音提醒：从用户自己错过的词（progress.wrong）反查高危音，在今日页给有证据、可点进去的提示；
+     没有证据就不显示；高危音组与分词器取 js/phonemes.js，不另建数据。 */
   function pronFocus() {
     const boot = E();
     const prog = boot.progress || {};
@@ -472,11 +441,7 @@
     return g ? { key: g.key, sym: g.sym, name: g.name, n: count[best], scanned: scanned } : null;
   }
 
-  /* ---------------- 🧭 复测到期提醒（诊断层） ----------------
-     由来：「水平自测」原先答完只写一个起点单元号——没有日期、没有分项、没有历史，
-     于是站点结构上无法回答「我比 30 天前好了吗」。js/placement.js 补上了带日期的分项定级
-     与第 7/30/90 天复测排期；这里负责**到日子了把人叫回来**——排期不提醒等于没有排期。
-     不在日子上就完全不显示，避免变成永远挂着的装饰。 */
+  /* 🧭 复测到期提醒：到日子了把人叫回来（排期见 js/placement.js）；不在日子上不显示。 */
   function retestDue() {
     const boot = E();
     if (!boot.placementRetest) return null;
@@ -485,11 +450,7 @@
     return st;
   }
 
-  /* ---------------- 🔄 中断回归协议 ----------------
-     由来（节律账本 / 90 天计划）：站点有连续打卡与热力图，但**中断之后怎么办**完全没有设计——
-     而「停了两周」恰恰是最常见的真实情况。最容易毁掉习惯的两种做法是**补作业**和**熬夜还债**，
-     所以这里要做的不是催，而是给一条**小到不可能失败**的回归路径，并明确写清「这次不补什么」。
-     三行事实 + 一条最小动作，不做人格判断。 */
+  /* 🔄 中断回归协议：不催、不补作业，给一条小到不可能失败的回归路径并写清「这次不补什么」；不做人格判断。 */
   function comeback() {
     const boot = E();
     if (!boot.coachLastDate || !boot.coachToday) return null;
@@ -614,13 +575,8 @@
     return (short ? steps.slice(0, 2) : steps).reduce(function (a, s) { return a + s.min; }, 0);
   }
 
-  /* ---------------- 🎧 连听本单元（P7 · 借鉴 ENGSENCE「连听所有例句」） ----------------
-     碎片时间（通勤 / 做家务 / 看不了屏幕）的复习方式：把当前单元的英文素材串成一条音频，
-     一句接一句自动读完，不用点、不用看。
-     ⚠️ 三条边界：① 不新增第 6 步（五步清单与 20 分钟模板是站内冻结的架构）；
-     ② 不加导航项（它作为「今日」页内区块存在，与「场景急救」同一位置策略）；
-     ③ **不计入打卡**——打卡只记上面那五步，泛听混进"练了多少"的账会污染坚持口径。
-     素材全部来自当前单元（词条例句 / 短语例句 / 对话），默认只读英文轨。 */
+  /* 🎧 连听本单元（P7）：把当前单元英文素材串成一条音频自动读；
+     边界：不新增第 6 步、不加导航、不计入打卡（泛听会污染坚持口径）；默认只读英文轨。 */
   const LISTEN_SCOPES = [
     { key: "all", label: "全部" },
     { key: "ex", label: "词条例句" },
@@ -767,12 +723,8 @@
     </section>`;
   }
 
-  /* ---------------- 🎯 连听听懂率检验（P1-8）----------------
-     由来：连听（P7）是「放过型」泛听——听完无任何理解度检验，「听过」≠「听懂」。
-     做法：连听完毕后，从**刚播过的**句子里抽 3 句，再听一遍 + 从 3 个中文意思里选出听到的那个；
-     题目与选项全部本地生成（en/cn 都来自已人工核对的站内语料，零新增未核对英文/中文）。
-     口径：结果标「自选听后测」，只作为能力参考展示在连听块内；不计入打卡（坚持/能力分栏纪律）。
-     泛听混进"练了多少"的账会污染坚持口径——它记的是「听懂了多少」。 */
+  /* 🎯 连听听懂率检验（P1-8）：连听后从刚播过的句子里抽 3 句，再听 + 三选一；
+     题目/选项全本地生成（站内已核对语料）；标「自选听后测」、不计入打卡。 */
   const QUIZ_COUNT = 3;
   /* 纯函数（rnd 可注入便于测试）：从 items 里抽 count 题造「听句选意」题。
      素材不足（可用的带中文释义句子 < 4：1 题 + 至少 3 个不同选项）时返回 null。 */
@@ -880,9 +832,110 @@
   }
 
   /* ---------------- 记账：打勾即计入连续打卡 / 今日时长 ---------------- */
-  function creditMin(min) {
-    try { if (window.CoachBridge && window.CoachBridge.credit) window.CoachBridge.credit(min * 60); } catch (e) { /* ignore */ }
+  function creditMin(min, label) {
+    try { if (window.CoachBridge && window.CoachBridge.credit) window.CoachBridge.credit(min * 60, label); } catch (e) { /* ignore */ }
   }
+
+  /* ================= 📝 学习记录：每次时长 · 内容 · 客观评价 =================
+     站内原有的是「按天」的时长（coachAddSecs → activeDays）与每日快照，缺的是逐次记录。
+     口径（与全站一致，别越界）：
+       ① 时长只认站内记账秒数（coachAddSecs：计时器每秒 + 各动作固定记账），不把挂机算进来；
+       ② 内容只记「可核验的动作」（单词卡评分 / 测验交卷 / 跟读评测 / 写作 / 句型 / 今日打勾 / 其它模块记账）；
+       ③ 评价只按本次记录里的数字用固定规则写出来；没有结果指标就直说没有，不换算成能力等级。
+     存储：fte-sessions-v1（storage-keys.js 登记，backup:true），最多保留 200 次。 */
+  const SL_KEY = "fte-sessions-v1";
+  const SL_MAX = 200, SL_IDLE = 10 * 60 * 1000;
+  function slLoad() {
+    try { const a = JSON.parse(localStorage.getItem(SL_KEY) || "[]"); return Array.isArray(a) ? a : []; }
+    catch (e) { return []; }
+  }
+  function slStore(list) { try { localStorage.setItem(SL_KEY, JSON.stringify(list.slice(-SL_MAX))); } catch (e) { /* ignore */ } }
+  function slTwo(n) { return (n < 10 ? "0" + n : "" + n); }
+  function slClock(ts) { const d = new Date(ts); return slTwo(d.getMonth() + 1) + "-" + slTwo(d.getDate()) + " " + slTwo(d.getHours()) + ":" + slTwo(d.getMinutes()); }
+  let slCur = null;
+  function slFresh() {
+    const now = Date.now();
+    if (slCur && now - slCur.last > SL_IDLE) slFinish();
+    if (!slCur) slCur = { start: now, last: now, sec: 0, items: {} };
+    slCur.last = now;
+    return slCur;
+  }
+  function slEvalOf(rec) {
+    const it = rec.items || {};
+    const lines = [];
+    const fl = it["单词卡"];
+    if (fl && fl.n > 0) lines.push("单词卡 " + fl.n + " 张：认识/秒答 " + (fl.known || 0) + " 张（" + Math.round((fl.known || 0) / fl.n * 100) + "%）");
+    const qz = it["智能测验"];
+    if (qz && qz.n > 0) lines.push("智能测验 " + qz.n + " 题：答对 " + (qz.right || 0) + " 题（" + Math.round((qz.right || 0) / qz.n * 100) + "%）");
+    const sh = it["跟读评测"];
+    if (sh && sh.n > 0) lines.push("跟读评测 " + sh.n + " 次：词形命中均分 " + Math.round((sh.acc || 0) / sh.n) + "%（识别转写参考分，≠发音）");
+    const others = [];
+    Object.keys(it).forEach(function (k) {
+      if (k === "单词卡" || k === "智能测验" || k === "跟读评测") return;
+      const v = it[k];
+      if (v && v.n > 0) others.push(k + (v.n > 1 ? " ×" + v.n : ""));
+    });
+    if (others.length) lines.push("动作：" + others.join("、"));
+    const hasResult = !!(fl || qz || sh);
+    const verdict = hasResult
+      ? "以上是本次记录里的数字（正确率/均分等各是各的量表，不互相换算），不代表能力等级；看长期变化请到「📡 口语测评」。"
+      : "本次没有可核验的结果指标（只记到时长/动作）——不作能力判断。";
+    return { min: Math.max(0, Math.round((rec.sec || 0) / 60)), lines: lines, verdict: verdict };
+  }
+  function slFinish() {
+    if (!slCur) return null;
+    const c = slCur; slCur = null;
+    const sec = Math.max(0, Math.round(c.sec));
+    const keys = Object.keys(c.items);
+    if (sec <= 0 && !keys.length) return null;
+    const rec = { start: Math.floor(c.start / 1000), end: Math.floor(c.last / 1000), sec: sec, items: c.items };
+    rec.eval = slEvalOf(rec);
+    const list = slLoad(); list.push(rec); slStore(list);
+    return rec;
+  }
+  function slHtml() {
+    const list = slLoad().slice(-8).reverse();
+    let body;
+    if (!list.length) {
+      body = '<p class="field-note" style="margin:0">还没有逐次记录：完成一次练习（交一次单词卡/测验、跟读一句、写作保存、今日打勾等）后会自动开始记录。</p>';
+    } else {
+      body = list.map(function (r) {
+        const ev = r.eval || slEvalOf(r);
+        return '<div class="sl-row" style="border-top:1px solid var(--line);padding:8px 0">' +
+          '<div><b>' + esc(slClock((r.start || 0) * 1000)) + "</b> · ⏱ " + (ev.min || Math.round((r.sec || 0) / 60)) + " 分钟" +
+          (ev.lines.length ? '<div style="margin-top:2px">' + esc(ev.lines.join("；")) + "</div>" : "") + "</div>" +
+          '<div class="field-note" style="margin:2px 0 0">' + esc(ev.verdict) + "</div></div>";
+      }).join("");
+    }
+    return '<div class="card" style="margin-top:14px"><div class="chat-head" style="margin-bottom:8px"><span>📝 学习记录 · 每次时长与客观评价</span>' +
+      '<span style="font-size:12px;color:var(--muted);font-weight:400">本机保存 · 最多留 ' + SL_MAX + ' 次</span></div>' + body +
+      '<p class="field-note" style="margin:8px 0 0">时长按站内记账（动作的时间盒，不是挂机时间）；一次练习中途停超过 10 分钟会自动分成两次记录。</p></div>';
+  }
+  window.StudyLog = {
+    credit: function (secs) {
+      if (!secs) return;
+      const c = slFresh();
+      c.sec = Math.min(24 * 3600, Math.max(0, c.sec + secs));
+    },
+    item: function (label, n, meta) {
+      if (!label) return;
+      const c = slFresh();
+      const it = c.items[label] || (c.items[label] = { n: 0 });
+      it.n += (n == null ? 1 : n);
+      if (meta) for (const k in meta) if (Object.prototype.hasOwnProperty.call(meta, k)) it[k] = (it[k] || 0) + (typeof meta[k] === "number" ? meta[k] : 0);
+      if (it.n <= 0) delete c.items[label];
+    },
+    finish: slFinish,
+    list: slLoad,
+    evalOf: slEvalOf,
+    html: slHtml
+  };
+  try {
+    if (typeof window.addEventListener === "function") window.addEventListener("pagehide", function () { try { slFinish(); } catch (e) { /* ignore */ } });
+    if (typeof document !== "undefined" && typeof setInterval === "function") {
+      setInterval(function () { if (slCur && Date.now() - slCur.last > SL_IDLE) { try { slFinish(); } catch (e) { /* ignore */ } } }, 30000);
+    }
+  } catch (e) { /* ignore */ }
 
   /* ---------------- 渲染 ---------------- */
   function render() {
@@ -1049,6 +1102,8 @@
 
     ${(window.Weekly && window.Weekly.html) ? window.Weekly.html() : ""}
 
+    ${window.StudyLog ? window.StudyLog.html() : ""}
+
     ${weekHtml
       ? '<details class="td-week" open><summary><b>📅 本周</b>' +
         '<span class="td-week-sub">只读视图 · 计划源已统一到「今日」，不再另设看板</span></summary>' +
@@ -1090,17 +1145,8 @@
     window.scrollTo(0, 0);
   }
 
-  /* ================= 📖 到期词短文（P22 · 把「今天到期的词」织进一段新语境）=================
-     为什么要它：FSRS 只解决「什么时候再见到这个词」，不解决「换个语境还能不能认出来」。
-     词认得、词卡也到点了，但一进新句子就卡住——这一步站内原来是缺的（外部评估里
-     wordlink 的「引擎」思想值钱也正在这里：调度交给数学，语境交给模型）。
-
-     三条口径（与站内纪律一致，改这里之前先读一遍）：
-      1. **词来自今天真实的到期队列**，不做挑选、不算分——没有到期词就明确说「今天没有」，
-         不拿新词凑数；没配模型就说不配。
-      2. **只作练习**：AI 生成物不计成绩、不作能力证据；渲染必走 AIDisclosure 披露出口。
-      3. **术语与数值仍要人工核对**：FACT_GUARD 无条件追加在 system 最末（取自 tutor.js 唯一来源）。
-     存：不写盘。会话内内存态（刷新即散），因为它是练习产物、不是证据。 */
+  /* 📖 到期词短文（P22）：词来自今天真实到期队列（不凑数、不算分）；只作练习，AI 生成物不计成绩、
+     渲染走 AIDisclosure；FACT_GUARD 无条件追加在 system 最末。存：不写盘（会话内内存态）。 */
   const P22 = (window.Today._p22 = { status: "idle", words: [], text: "", err: "", at: 0 });
 
   function p22Guard() {
@@ -1327,8 +1373,9 @@
       const step = buildSteps().filter(function (s) { return s.key === key; })[0];
       if (!step) return;
       const done = loadDone();
-      if (done[key]) { delete done[key]; creditMin(-step.min); toast("已撤销「" + step.title + "」（退回 " + step.min + " 分钟）"); }
-      else { done[key] = true; creditMin(step.min); toast("✅ 完成「" + step.title + "」，计入打卡 +" + step.min + " 分钟"); }
+      const slLabel = "今日清单 · " + step.title;
+      if (done[key]) { delete done[key]; creditMin(-step.min, slLabel); toast("已撤销「" + step.title + "」（退回 " + step.min + " 分钟）"); }
+      else { done[key] = true; creditMin(step.min, slLabel); toast("✅ 完成「" + step.title + "」，计入打卡 +" + step.min + " 分钟"); }
       saveDone(done);
       render();
       return;

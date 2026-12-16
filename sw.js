@@ -11,7 +11,14 @@
      iOS 配额吃紧时外壳可能被连带淘汰。
    更新流程：改动文件后把 CACHE 版本号 +1；新 SW 安装完成会通知页面弹「有新版本」。 */
 
-const CACHE = "fte-v184";   /* ★ v1.44.20 在线人声降级体验收尾（用户反馈「已经选了 但问题没解决」）：
+const CACHE = "fte-v185";   /* ★ v1.44.21 新增「📝 学习记录 · 每次时长与客观评价」（用户要求：记录每次学习时长/内容并客观评价）：
+                              ① today.js 新增 window.StudyLog：credit(秒) 只认 coachAddSecs 记账秒数，item(标签,n,meta) 记可核验动作；空闲 >10 分钟自动分成两次；最多 200 条；存 fte-sessions-v1（storage-keys.js 登记 backup:true）。
+                              ② 客观评价 slEvalOf：单词卡记住率 / 测验正确率 / 跟读词形命中均分（识别参考分）/ 动作清单；没有结果指标就直说没有，写明「不代表能力等级、各量表不互相换算」。
+                              ③ 接线：coachAddSecs→credit；gradeFlash（单词卡 known 1/0）、nextQuiz（测验 题数/答对）、evalResultHtml（跟读评测 acc）、studioDone（写作/句型）、今日清单打勾（带步骤名，撤销 n=-1）、CoachBridge.credit(secs,label) → 看板/说我想说/音素专项。
+                              ④ UI：今日页 + 计划与打卡页都渲染 StudyLog.html()（最近 8 次）。
+                              新增门禁 tools/test-studylog.js（并登记 test-all）；压 app.js/today.js/player.js/eval4.js 历史注释减负守住体积预算。PRECACHE 清单与指纹不变（69 条），CACHE fte-v184 → fte-v185。
+
+                               —— 上一批：★ v1.44.20 在线人声降级体验收尾（用户反馈「已经选了 但问题没解决」）：
                                ① 查了用户 Edge 的 localStorage：其发音人存的是「Microsoft Ava Online (Natural)」——⭐ 在线人声，不是本地 Zira/Mark/David；旧版本缓存页（v1.44.18 及以前）仍会 2.5s 误报 → 需强刷到新版本。② player.js：cold 降级 9s→10s、判死 12s→13s（实测 Ava Online 冷启动 5.4s、Multilingual 7.7s）。③ 新增 slowVoices：降级过一次后本页后续朗读直接选本机人声（零等待、不再重复提示，pickVoice 里替换在线人声）。④ 降级提示改成中性「🔊 在线人声这次没出声，已自动改用本机人声…」，不再 ⚠️。⑤ 发音人标签加「选好点弹窗底部「保存」」（用户可能选完没保存：本地存的是 Ava 不是 Zira）。test-tts-batch2 补 slowVoices 断言与行为步骤（降级后再读零等待）。PRECACHE 清单与指纹不变（69 条），CACHE fte-v183 → fte-v184。
 
                                —— 上一批：★ v1.44.19 在线人声冷启动不再 2.5 秒误判降级（用户截图：装好本地英语人声后每次弹「在线人声 2.5 秒没出声」）：
