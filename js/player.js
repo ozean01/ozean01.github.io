@@ -7,9 +7,9 @@
 let voices = [];
 let preferredVoice = null;
 let current = null;
-/* 在线（神经）人声「是否已在本会话成功出过声」。实测 Edge Online (Natural) 首次 start 约 5–8 秒、
-   之后同一条人声约 0.4 秒；冷启动就用 2.5 秒判定「没出声」会误报并白白降级到本机人声。 */
+/* warmedVoices：在线人声本会话已出过声（冷启动 5–8s、预热 0.4s）；slowVoices：已降级过的在线人声，本页后续直接用本地。 */
 let warmedVoices = {};
+let slowVoices = {};
 
   /* 优先选择的高质量英文发音人（按平台不同自动匹配）。
      注意：高音质「在线」音源（如 Edge 的 Online (Natural) 神经网络人声、Chrome 的 Google 在线人声）
@@ -100,7 +100,7 @@ let warmedVoices = {};
   Player.lastVoiceFallback = null;
   /* 提示文案放引擎侧（app.js 贴着 114KB 上限，文案别往那边堆） */
   Player.voiceFallbackToast = function (info) {
-    return "⚠️ 在线人声这次没出声，已临时改用本机人声「" + ((info && info.to) || "") + "」。想在设置里固定用它：⚙ 设置 → 发音人";
+    return "🔊 在线人声这次没出声，已自动改用本机人声「" + ((info && info.to) || "") + "」朗读，本页后续也会用它（想改回：⚙ 设置 → 发音人）";
   };
   Player.noLocalVoiceToast = function () {
     const ua = (typeof navigator !== "undefined" && navigator.userAgent) || "";
@@ -174,7 +174,12 @@ let warmedVoices = {};
     let noNeuralFired = false;
 
     function pickVoice() {
-      return opts.voice || Player.voiceByName(Player.defaultVoiceName) || accentVoice() || preferredVoice;
+      const chosen = opts.voice || Player.voiceByName(Player.defaultVoiceName) || accentVoice() || preferredVoice;
+      if (chosen && HIGH_QUALITY.test(String(chosen.name || "")) && slowVoices[chosen.name]) {
+        const lv = pickLocalVoice();
+        if (lv) return lv;
+      }
+      return chosen;
     }
 
     /* P1-B：浏览器语音这一路切不过去时**不静默**。
@@ -227,10 +232,8 @@ let timers = [];
       u.volume = 1;
       /* Chrome 桌面版长时间朗读后会把 speechSynthesis 卡在 paused，之后所有 speak 静默不响 */
       try { if (window.speechSynthesis.paused) window.speechSynthesis.resume(); } catch (e) { /* 老浏览器忽略 */ }
-      /* 在线人声等待分两档（2026-12-16 真机再测：Edge Online (Natural) 冷启动首次 start 约 5–8s，
-         预热后约 0.4s；本机装了英语语音包后 hasLocalFallback=true，旧写法一律 2.5s 降级会每次误报）：
-         冷启动（该人声本会话还没出过声）→ 9s 才降级、12s 才判死；已预热 → 2.5s 降级、7s 判死。
-         本机人声与「无本地人声可降级」时沿用 7s 判死 / 9s no-local-voice 指引。 */
+      /* 在线人声等待：冷启动 10s 降级、13s 判死；预热后 2.5s 降级、7s 判死（实测首次 5–8s、预热 0.4s）；
+         本机人声 7s 判死；无本地人声可降级时走 no-local-voice 指引。 */
       const hasLocalFallback = !!pickLocalVoice();
       const vOnline = !!(v && HIGH_QUALITY.test(String(v.name || "")));
       const warmed = !vOnline || !!warmedVoices[v.name];
@@ -238,10 +241,8 @@ let timers = [];
         if (myTry !== trySeq || startedFlag || stopped) return;
         Player.lastEngineIssue = { at: Date.now(), engine: "native", kind: "no-start", voice: (v && v.name) || "", chunk: i };
         if (Player.onEngineIssue) { try { Player.onEngineIssue(Player.lastEngineIssue); } catch (e) { /* UI 回调不拖垮朗读 */ } }
-      }, vOnline ? (warmed ? 7000 : 12000) : 7000);
-      /* v1.28.1：在线人声一声没出 → 自动换成能出声的本机人声重播同一句。
-         这是「点 🔊 完全没声音」的主因（在线音源被拦/断网时浏览器不报错）。
-         重播的前提是「一个字都还没出来」，因此不存在双声。 */
+      }, vOnline ? (warmed ? 7000 : 13000) : 7000);
+      /* 在线人声未出声 → 换能出声的本机人声重播同一句（仅未 started 时，无双声）。 */
       const fbTimer = setTimeout(function () {
         if (myTry !== trySeq || startedFlag || stopped || didFallback) return;
         if (!v || !HIGH_QUALITY.test(String(v.name || ""))) return;   /* 本来就是本机人声：不重播，等 7 秒判死 */
@@ -254,11 +255,12 @@ let timers = [];
           return;
         }
         didFallback = true;
+        slowVoices[v.name] = true;   /* 本会话后续朗读直接用本地人声，不再白等与重复提示 */
         Player.lastVoiceFallback = { at: Date.now(), from: v.name, to: local.name };
         if (Player.onVoiceFallback) { try { Player.onVoiceFallback(Player.lastVoiceFallback); } catch (e) { /* ignore */ } }
         try { window.speechSynthesis.cancel(); } catch (e) { /* ignore */ }
         speakPart(i, local, true);
-      }, (vOnline && hasLocalFallback && warmed) ? 2500 : 9000);
+      }, (vOnline && hasLocalFallback && warmed) ? 2500 : 10000);
       timers.push(startTimer);
       timers.push(fbTimer);
       u.onstart = function () { if (myTry !== trySeq) return; startedFlag = true; if (vOnline) warmedVoices[v.name] = true; clearTimers(); if (opts.onstart) opts.onstart(i, total); };

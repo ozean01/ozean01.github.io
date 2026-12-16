@@ -32,10 +32,10 @@ check("onstart / onend / onerror 三条路径都清计时器（clearTimers）",
 check("重播只在未 started 时发生、且仅针对在线人声（无双声）",
   /if \(myTry !== trySeq \|\| startedFlag \|\| stopped \|\| didFallback\) return;/.test(pSrc) &&
   /!HIGH_QUALITY\.test\(String\(v\.name \|\| ""\)\)\) return;/.test(pSrc));
-check("在线人声静默 → 自动降级本机人声重播同一句（预热后 2.5s / 冷启动 9s）",
+check("在线人声静默 → 自动降级本机人声重播同一句（预热后 2.5s / 冷启动 10s）",
   /fbTimer = setTimeout[\s\S]{0,800}pickLocalVoice\(\)/.test(pSrc) &&
   /didFallback = true;[\s\S]{0,400}speakPart\(i, local, true\)/.test(pSrc) &&
-  /\(vOnline && hasLocalFallback && warmed\) \? 2500 : 9000/.test(pSrc));
+  /\(vOnline && hasLocalFallback && warmed\) \? 2500 : 10000/.test(pSrc));
 check("没有本机人声可降级时不假装降级：走 no-local-voice 指引",
   /if \(!local\) \{[\s\S]{0,400}no-local-voice/.test(pSrc));
 check("被 cancel 的旧 utterance 三条回调都被 trySeq 守卫（不重复推进/不双声）",
@@ -48,12 +48,18 @@ check("本机没有可离线人声时给可执行指引（no-local-voice，不�
   /安装「英语（美国）」语音包/.test(pSrc) && /noLocalVoiceToast/.test(appSrc));
 /* 2026-12-16 真机再测：装好英语语音包后 hasLocalFallback=true，Edge Online Natural 冷启动首次 start 可达 ~7.7s；
    旧写法「有本地降级就一律 2.5s」会每次误报。按「该人声是否已在本会话出过声」分档。 */
-check("冷/热在线人声分档：冷启动 9s 降级、12s 判死；预热后 2.5s 降级、7s 判死",
-  /vOnline \? \(warmed \? 7000 : 12000\) : 7000/.test(pSrc) &&
+check("冷/热在线人声分档：冷启动 10s 降级、13s 判死；预热后 2.5s 降级、7s 判死（warmedVoices 模块级、onstart 置位）",
+  /vOnline \? \(warmed \? 7000 : 13000\) : 7000/.test(pSrc) &&
+  /\(vOnline && hasLocalFallback && warmed\) \? 2500 : 10000/.test(pSrc) &&
   /if \(vOnline\) warmedVoices\[v\.name\] = true;/.test(pSrc) &&
   /let warmedVoices = \{\};/.test(pSrc));
-check("降级提示不再写死「2.5 秒」（冷启动要等 9 秒）",
-  pSrc.indexOf("在线人声 2.5 秒没出声") === -1 && pSrc.indexOf("在线人声这次没出声") !== -1);
+check("降级过的在线人声记入 slowVoices：本会话后续朗读直接选本机人声（不再白等/重复提示）",
+  /let slowVoices = \{\};/.test(pSrc) &&
+  /slowVoices\[v\.name\] = true;/.test(pSrc) &&
+  /slowVoices\[chosen\.name\]/.test(pSrc));
+check("降级提示不再写死「2.5 秒」且不再用 ⚠️ 错误口吻",
+  pSrc.indexOf("在线人声 2.5 秒没出声") === -1 && pSrc.indexOf("在线人声这次没出声") !== -1 &&
+  pSrc.indexOf("🔊 在线人声这次没出声") !== -1);
 check("app 侧降级提示 30 秒去重（连听不刷屏）", appSrc.indexOf("_lastVoiceFallbackToast") !== -1 && appSrc.indexOf("onVoiceFallback") !== -1);
 check("app 侧 7 秒判死提示 30 秒去重（原语义不变）", appSrc.indexOf("_lastIssueToast") !== -1);
 
@@ -164,6 +170,15 @@ check("no-local-voice 提示不再对 Edge 用户说「请用 Edge/Chrome 打开
   await new Promise(function (r) { setTimeout(r, 3200); });
   check("行为：该在线人声预热后静默 → 2.5 秒自动用本机人声重播同一句（第二次发声是本机人声、文本相同）",
     calls.length === 2 && calls[1].name === local.name && calls[1].text === calls[0].text,
+    JSON.stringify(calls.map(function (c) { return c.name; })));
+  /* 降级过一次 → 本会话后续朗读直接用本机人声（立即），不再等 10 秒或重复提示 */
+  let fbEvents = 0;
+  P2.onVoiceFallback = function () { fbEvents++; };
+  calls = [];
+  P2.speakNative("laminating adhesive", {});
+  await new Promise(function (r) { setTimeout(r, 200); });
+  check("行为：降级过后同一在线人声再次朗读 → 立即改用本机人声（零等待、不再触发降级提示）",
+    calls.length === 1 && calls[0].name === local.name && fbEvents === 0,
     JSON.stringify(calls.map(function (c) { return c.name; })));
   check("行为：lastVoiceFallback 记录 from（在线）/ to（本机）",
     !!P2.lastVoiceFallback && P2.lastVoiceFallback.to === local.name &&
