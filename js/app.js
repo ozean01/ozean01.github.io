@@ -3884,49 +3884,27 @@
         '<b>' + esc(m.w) + '</b>' +
         (ipa ? ' <span style="color:var(--muted);font-size:12px">' + esc(ipa) + '</span>' : '') +
         (m.said ? ' <span class="eval-said">≈' + esc(m.said) + '</span>' : '') +
-        '<button class="btn btn-outline btn-sm" data-action="drill-word" data-word="' + esc(m.w) + '" data-ipa="' + esc(ipa) + '" title="先听标准音，再跟读这个词">🎯 练这个词</button>' +
+        '<button class="btn btn-outline btn-sm" data-action="drill-word" data-word="' + esc(m.w) + '" data-ipa="' + esc(ipa) + '" title="单词跟读闭环：听标准音 → 录下你的读音 → 回放对比 → 逐词诊断（有在线评分配置时出音素级判定）">🎯 练这个词</button>' +
         '<button class="btn btn-outline btn-sm" data-action="drill-say" data-word="' + esc(m.w) + '" title="听标准读音">🔊</button>' +
         '</span>';
     }).join("");
     return '<div class="eval-wrong" style="margin-top:8px;padding:8px 10px;border:1px solid var(--line);border-radius:9px">' +
-      '<div style="font-weight:700;font-size:13px;margin-bottom:4px">❌ 需要练的词（' + list.length + ' 个）—— 点「🎯 练这个词」逐个跟读重测</div>' +
+      '<div style="font-weight:700;font-size:13px;margin-bottom:4px">❌ 需要练的词（' + list.length + ' 个）—— 点「🎯 练这个词」：听标准音 → 录音 → 回放 → 逐词诊断</div>' +
       '<div>' + rows + '</div><div class="eval-drill" style="margin-top:6px"></div></div>';
   }
 
-  /* 单个错词练习：听标准音 → 跟读一次 → 单词级词形命中分（复用同一口径）。 */
+  /* 单个错词练习：走站内同一套「五步跟读闭环」（shadowRunAt）——
+     听标准音 → 录音（带电平/自动收尾）→ 回放你的 → 标准音 → 逐词诊断
+     （音节/重音/词尾擦音/长元音离线判定 + 配了在线评测引擎时给音素级对错），
+     并保留「再读一遍给词形命中分」。比整句跟读更针对这个词。 */
   function drillWord(el) {
     const word = String(el.getAttribute("data-word") || "").trim();
     const wrap = el.closest ? el.closest(".eval-wrong") : null;
     const box = wrap ? wrap.querySelector(".eval-drill") : null;
     if (!word || !box) return;
-    if (State.drillRec) { try { State.drillRec.stop(); } catch (e) { /* ignore */ } State.drillRec = null; }
-    const ipa = el.getAttribute("data-ipa") || "";
-    const show = function (html) { box.hidden = false; box.innerHTML = html; };
-    const label = '<b>' + esc(word) + '</b>' + (ipa ? ' <span style="color:var(--muted);font-size:12px">' + esc(ipa) + '</span>' : '');
-    const retry = '<div style="margin-top:4px;display:flex;gap:6px;flex-wrap:wrap">' +
-      '<button class="btn btn-outline btn-sm" data-action="drill-word" data-word="' + esc(word) + '" data-ipa="' + esc(ipa) + '">🔁 再练一次</button>' +
-      '<button class="btn btn-outline btn-sm" data-action="drill-say" data-word="' + esc(word) + '">🔊 听标准音</button></div>';
-    show('🎯 ' + label + '：先听标准音，然后跟读这个词…（在线识别）');
-    Player.speak(word, {
-      rate: 0.9,
-      onend: function () {
-        Player.micRequest().then(function () {
-          State.drillRec = Player.recognize({
-            lang: "en-US", maxMs: 2500,
-            onError: function (err) { State.drillRec = null; show('🎯 ' + label + '：没拿到识别结果（' + esc(micMsg(err)) + '）。' + retry); },
-            onEnd: function (t) {
-              State.drillRec = null;
-              if (!t) { show('🎯 ' + label + '：没有识别到语音，请靠近麦克风重读一次。' + retry); return; }
-              const ev = evaluateSpeech(word, t);
-              const ok = ev.acc >= 80;
-              show((ok ? '✅ ' : '❌ ') + label + (ok ? ' 读对了！' : ' 还没读准：识别到「' + esc(t) + '」') +
-                '（词形命中 ' + ev.acc + '%）' + retry);
-            }
-          });
-          if (!State.drillRec) show('🎯 ' + label + '：语音识别不可用（推荐 Edge 打开本站）。' + retry);
-        }).catch(function (err) { show('🎯 ' + label + '：' + esc(micMsg(err)) + retry); });
-      }
-    });
+    box.hidden = false;
+    if (box.classList) box.classList.add("shadow-out");
+    shadowRunAt(box, word, { rate: 0.9 });
   }
   function drillSay(el) {
     const w = String(el.getAttribute("data-word") || "").trim();

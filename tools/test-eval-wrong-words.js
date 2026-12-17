@@ -6,8 +6,8 @@
         ok 词不进清单；无识别文本不硬列（不能全标成错词）；带音标与误识别（≈said）。
      ② 每个错词有 data-action="drill-word"（单独听音+跟读重测）与 drill-say（听标准音），
         且不得使用 play-text（那个动作会 closeShadowForPlayback 清空结果面板）。
-     ③ 事件委托接上 drill-word/drill-say；drillWord 走 Player.recognize + evaluateSpeech，
-        失败给可读原因；四维口语实战的 refEvalHtml 也挂同一清单。
+     ③ 事件委托接上 drill-word/drill-say；drillWord 走站内五步跟读闭环（shadowRunAt：
+        听标准音→录音→回放→逐词诊断），保留「再读一遍给词形命中分」；四维口语实战的 refEvalHtml 也挂同一清单。
    零依赖、无网络、无浏览器。 */
 "use strict";
 const fs = require("fs"), vm = require("vm"), path = require("path");
@@ -66,13 +66,20 @@ ok("evalResultHtml 末尾接入 wrongWordsHtml(ev)", /wrongWordsHtml\(ev\)/.test
 ok("ASRUtil 导出 wrongWordsHtml（供四维/其他模块复用）", /wrongWordsHtml: wrongWordsHtml/.test(appSrc));
 ok("事件委托：drill-word → drillWord、drill-say → drillSay",
   /case "drill-word": drillWord\(el\); break;/.test(appSrc) && /case "drill-say": drillSay\(el\); break;/.test(appSrc));
-ok("drillWord 走 Player.recognize + evaluateSpeech + 可读失败原因",
+ok("drillWord 走五步跟读闭环 shadowRunAt（听标准音→录音→回放→逐词诊断），并给结果框加 shadow-out 类",
   /function drillWord\(el\)/.test(appSrc) &&
-  /State\.drillRec = Player\.recognize\(\{/.test(appSrc) &&
-  /function drillWord[\s\S]{0,2200}evaluateSpeech\(word, t\)/.test(appSrc) &&
-  /function drillWord[\s\S]{0,2200}micMsg\(err\)/.test(appSrc));
-ok("drillWord 有「再练一次」重试按钮且回到同一 drill-word 动作",
-  /function drillWord[\s\S]{0,2600}data-action="drill-word"/.test(appSrc));
+  /function drillWord[\s\S]{0,700}shadowRunAt\(box, word, \{ rate: 0\.9 \}\)/.test(appSrc) &&
+  /function drillWord[\s\S]{0,500}shadow-out/.test(appSrc));
+ok("闭环真的会录音 + 回放 + 同一份录音喂逐词诊断（startRecording→③回放你的→shadowAssess）",
+  /function shadowRunAt[\s\S]{0,6000}startRecording\(\{/.test(appSrc) &&
+  appSrc.indexOf("③ 回放你的") !== -1 &&
+  /shadowAssess\(\{/.test(appSrc));
+ok("单词级判定：离线 wordCheck（单词+IPA）+ 在线音素级（eval4.shadowAssess）",
+  /wordCheck\(d\.pcm, d\.sr, ipa\)/.test(eval4Src) && /function shadowAssess/.test(eval4Src));
+ok("仍保留「再读一遍给词形命中分」：shadowAsrEval → evaluateSpeech（词形命中，识别≠发音）",
+  /function shadowAsrEval[\s\S]{0,900}evaluateSpeech\(txt, t\)/.test(appSrc));
+ok("闭环里有「再读一次 / 慢速再来」重试按钮（shadowRetryBtns → shadow-retry）",
+  /function shadowRetryBtns[\s\S]{0,300}data-action="shadow-retry"/.test(appSrc));
 ok("drill-say 只播标准音（不触发识别）", /function drillSay\(el\)[\s\S]{0,200}Player\.speak\(w, \{ rate: 0\.9 \}\)/.test(appSrc));
 ok("四维口语实战 refEvalHtml 也挂 wrongWordsHtml（同口径练习入口）",
   /function refEvalHtml[\s\S]{0,2600}wrongWordsHtml/.test(eval4Src));
